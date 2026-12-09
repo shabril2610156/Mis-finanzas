@@ -12,8 +12,8 @@ def yahoo(sym):
     last = None
     for host in ("query1", "query2", "query1", "query2"):
         try:
-            m = json.loads(fetch(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?range=5d&interval=1d"))["chart"]["result"][0]["meta"]
-            p = m["regularMarketPrice"]; prev = m.get("chartPreviousClose") or m.get("previousClose")
+            m = json.loads(fetch(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?range=1d&interval=1d"))["chart"]["result"][0]["meta"]
+            p = m["regularMarketPrice"]; prev = m.get("previousClose") or m.get("chartPreviousClose")
             return p, round((p / prev - 1) * 100, 2) if prev else None
         except Exception as e:
             last = e; print("yahoo", host, sym, e, file=sys.stderr); time.sleep(3)
