@@ -225,10 +225,12 @@ const STANDALONE=!window.claude;
 
 /* ---------- config ---------- */
 const EMPTY_CFG={ingreso:0,deuda0:0,inicio:nowMes(),fin:addM(nowMes(),12),fijos:[],tarjeta:{},pagos:[],cuentas:{}};
+function cfgFrom(str){str=String(str).trim();const i=str.indexOf("cfg=");if(i>=0)str=str.slice(i+4);
+  const b=str.replace(/-/g,"+").replace(/_/g,"/").replace(/\s/g,"");return JSON.parse(decodeURIComponent(escape(atob(b))))}
 function loadCfg(){
   if(BUILTIN_CFG)return BUILTIN_CFG;
-  try{const h=location.hash;if(h.startsWith("#cfg=")){const b=h.slice(5).replace(/-/g,"+").replace(/_/g,"/");
-    const j=JSON.parse(decodeURIComponent(escape(atob(b))));localStorage.setItem("fin27cfg",JSON.stringify(j));return j}}catch(e){}
+  try{const h=location.hash;if(h.startsWith("#cfg=")){const j=cfgFrom(h);const old=localStorage.getItem("fin27cfg");
+    if(!old||(j.ver||0)>=(JSON.parse(old).ver||0)){localStorage.setItem("fin27cfg",JSON.stringify(j));return j}}}catch(e){}
   try{const j=JSON.parse(localStorage.getItem("fin27cfg")||"null");if(j)return j}catch(e){}
   return null;
 }
@@ -325,7 +327,7 @@ $("recent").onclick=e=>{const id=e.target.closest("[data-del]")?.dataset.del;if(
   gastos=gastos.filter(x=>x.id!==id);delGasto(g);render();toast("Gasto borrado",()=>{gastos.push(g);putGasto(g);render()})};
 
 /* ---------- Mes ---------- */
-function budget(m){const d=estado.disp&&estado.disp[m];return typeof d==="number"?d:(m<CFG.inicio?null:VARS)}
+function budget(m){const d=estado.disp&&estado.disp[m];if(typeof d==="number")return d;const c=CFG.dia&&CFG.dia[m];if(typeof c==="number")return c;return m<CFG.inicio?null:VARS}
 function renderMes(){
   const m=viewM;$("mname").textContent=cycName(m);
   const B=budget(m), custom=B!==VARS, s=spent(m), isNow=m===nowCyc();
@@ -379,7 +381,9 @@ function renderCuentas(){
   $("sched").innerHTML=ms.map(m=>{const p=estado.checks[m]&&estado.checks[m].tarjeta;const pl=cardPlan(m);const paid=typeof p==="number";
     return`<li><div class="what"><b style="text-transform:capitalize">${mName(m)}</b><i>${paid?"Pagado":pl<0?"Lo que quede":"Plan"}</i></div><span class="v${paid?" done":""}">${paid?"✓ "+fmt(p):pl<0?"resto":fmt(pl)}</span></li>`}).join("");
   if(STANDALONE||mode==="local")$("backup").innerHTML=`<h2>Copia de seguridad</h2><div class="card"><p class="sub">Tus datos viven solo en este móvil. Guarda una copia de vez en cuando (en iCloud o Drive).</p>
-    <div class="btns"><button class="btn" id="bk">Guardar copia</button><label class="btn ghost filebtn">Restaurar<input type="file" id="rs" accept=".json,application/json"></label></div></div>`;
+    <div class="btns"><button class="btn" id="bk">Guardar copia</button><label class="btn ghost filebtn">Restaurar<input type="file" id="rs" accept=".json,application/json"></label></div></div>
+    <h2>Actualizar mis cifras</h2><div class="card"><p class="sub">Cuando Claude te pase un código nuevo, pégalo aquí. Tus gastos no se tocan.</p>
+    <div class="fix"><input id="cfgin" placeholder="Pega el código" autocomplete="off"><button class="btn" id="cfgok">Aplicar</button></div></div>`;
 }
 $("accs").onclick=e=>{const b=e.target.closest("[data-acc]");if(!b||!ready())return;const k=b.dataset.acc;
   if(k==="tarjeta"){$("fixv").focus();return}
@@ -391,6 +395,8 @@ $("fixb").onclick=()=>{const v=num($("fixv").value);if(isNaN(v)||!ready())return
 $("backup").addEventListener("click",e=>{if(e.target.id!=="bk")return;
   const blob=new Blob([JSON.stringify({v:1,cfg:CFG,gastos,estado},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mis-finanzas-"+ymd(new Date())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia guardada")});
+$("backup").addEventListener("click",e=>{if(e.target.id!=="cfgok")return;
+  try{const j=cfgFrom($("cfgin").value);if(typeof j.ingreso!=="number")throw 0;localStorage.setItem("fin27cfg",JSON.stringify(j));toast("Cifras actualizadas");setTimeout(()=>location.replace(location.pathname),700)}catch(err){toast("Ese código no es válido")}});
 $("backup").addEventListener("change",e=>{if(e.target.id!=="rs")return;const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const j=JSON.parse(t);if(!Array.isArray(j.gastos))throw 0;gastos=j.gastos;estado=normEstado(j.estado||{});
     if(j.cfg&&STANDALONE)localStorage.setItem("fin27cfg",JSON.stringify(j.cfg));saveLocal();toast("Copia restaurada");setTimeout(()=>location.reload(),800)}).catch(()=>toast("Ese archivo no es una copia válida"))});
