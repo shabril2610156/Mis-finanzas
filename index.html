@@ -134,10 +134,11 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
   <div class="top"><p class="sub" id="today"></p><span class="pill" id="sync">Conectando…</span></div>
 
   <section class="view on" id="v-apuntar">
-    <h1>Apuntar gasto</h1>
+    <div class="daybtn" id="modo" style="justify-content:flex-start;margin:6px 0 0"><button class="seg on" data-modo="gasto">Gasto</button><button class="seg" data-modo="ingreso">Ingreso</button></div>
+    <h1 id="ttl">Apuntar gasto</h1>
     <div class="amt"><span class="num" id="amt">0</span><small>CHF</small></div>
     <div class="daybtn"><button class="seg on" data-day="0">Hoy</button><button class="seg" data-day="1">Ayer</button></div>
-    <div class="daybtn paywith" id="pay"><span class="sub">Pagado con</span><button class="seg" data-pay="ubs">UBS</button><button class="seg" data-pay="revolut">Revolut</button><button class="seg" data-pay="tarjeta">Tarjeta</button></div>
+    <div class="daybtn paywith" id="pay"><span class="sub" id="paylbl">Pagado con</span><button class="seg" data-pay="ubs">UBS</button><button class="seg" data-pay="revolut">Revolut</button><button class="seg" data-pay="tarjeta">Tarjeta</button></div>
     <div class="pad" id="pad"></div>
     <p class="hint" id="hint">Escribe el importe y toca la categoría</p>
     <div class="cats" id="cats"></div>
@@ -262,7 +263,7 @@ let gcol=null, edoc=null, pending=[], writing=Promise.resolve();
 let cur="0", dayOff=0, viewM=clampM(nowCyc()), tab="apuntar";
 function pagado(){let s=0;for(const m in estado.checks){const v=estado.checks[m]&&estado.checks[m].tarjeta;if(typeof v==="number")s+=v}return s}
 const since=c=>c?(c.ts||Date.parse(c.fecha+"T00:00:00")||0):0;
-const usado=(k,from)=>gastos.filter(g=>g.cuenta===k&&g.fuente==="manual"&&g.t>from).reduce((a,g)=>a+g.imp,0);
+const usado=(k,from)=>gastos.filter(g=>g.cuenta===k&&g.fuente==="manual"&&g.t>from).reduce((a,g)=>a+(g.tipo==="ingreso"?-g.imp:g.imp),0);
 function saldo(){const a=estado.ajuste;const p=pagado();return (a?a.saldo-(p-a.pagado):CFG.deuda0-p)+usado("tarjeta",a?since(a):0)}
 function cuenta(k){return(estado.cuentas&&estado.cuentas[k])||(CFG.cuentas&&CFG.cuentas[k])||null}
 const normEstado=x=>({checks:JSON.parse(JSON.stringify(x.checks||{})),ajuste:x.ajuste?Object.assign({},x.ajuste):null,cuentas:JSON.parse(JSON.stringify(x.cuentas||{})),reglas:Object.assign({},x.reglas||{}),disp:Object.assign({},x.disp||{})});
@@ -301,13 +302,23 @@ for(const id of ["dlg","idlg"])$(id).addEventListener("click",e=>{if(e.target.id
 
 /* ---------- Apuntar ---------- */
 $("pad").innerHTML=["1","2","3","4","5","6","7","8","9",".","0","⌫"].map(k=>`<button data-k="${k}" aria-label="${k==="⌫"?"Borrar":k}">${k}</button>`).join("");
-$("cats").innerHTML=CATS.map(c=>`<button class="cat" data-c="${c[0]}">${c[1]}<span id="cl-${c[0]}"></span></button>`).join("");
+const SRCS=[["sanmo","Sanmo"],["yeguadas","Yeguadas"],["extra","Otro ingreso"]];
+let modo="gasto";
+function renderCats(){$("cats").innerHTML=modo==="gasto"?CATS.map(c=>`<button class="cat" data-c="${c[0]}">${c[1]}<span id="cl-${c[0]}"></span></button>`).join(""):SRCS.map(c=>`<button class="cat" data-c="${c[0]}" style="background:var(--ok)">${c[1]}<span>+ entra dinero</span></button>`).join("")}
+renderCats();
+$("modo").onclick=e=>{const b=e.target.closest("[data-modo]");if(!b)return;modo=b.dataset.modo;
+  document.querySelectorAll("[data-modo]").forEach(x=>x.classList.toggle("on",x===b));
+  $("ttl").textContent=modo==="gasto"?"Apuntar gasto":"Apuntar ingreso";$("paylbl").textContent=modo==="gasto"?"Pagado con":"Entra en";
+  document.querySelector('[data-pay="tarjeta"]').hidden=modo!=="gasto";
+  if(modo==="ingreso"&&payWith==="tarjeta"){payWith="ubs";renderPay()}
+  $("note").placeholder=modo==="gasto"?"Nota (opcional): Migros, cena…":"Nota (opcional): factura, cliente…";
+  renderCats();renderAmt();renderRecent()};
 $("pad").onclick=e=>{const k=e.target.closest("button")?.dataset.k;if(!k)return;
   if(k==="⌫")cur=cur.length>1?cur.slice(0,-1):"0";
   else if(k===".")cur=cur.includes(".")?cur:cur+".";
   else{if(cur.includes(".")&&cur.split(".")[1].length>=2)return;if(cur.replace(".","").length>=6)return;cur=cur==="0"?k:cur+k}
   renderAmt()};
-function renderAmt(){$("amt").textContent=cur.replace(".",",");const ok=parseFloat(cur)>0;for(const b of document.querySelectorAll(".cat"))b.disabled=!ok;$("hint").textContent=ok?"Ahora toca la categoría":"Escribe el importe y toca la categoría"}
+function renderAmt(){$("amt").textContent=cur.replace(".",",");const ok=parseFloat(cur)>0;for(const b of document.querySelectorAll(".cat"))b.disabled=!ok;const w=modo==="gasto"?"la categoría":"de dónde viene";$("hint").textContent=ok?"Ahora toca "+w:"Escribe el importe y toca "+w}
 const PAYN={ubs:"UBS",revolut:"Revolut",tarjeta:"Tarjeta"};
 let payWith="ubs";try{const pw=localStorage.getItem("fin27pay");if(PAYN[pw])payWith=pw}catch(e){}
 function renderPay(){document.querySelectorAll("[data-pay]").forEach(x=>x.classList.toggle("on",x.dataset.pay===payWith))}
@@ -318,17 +329,19 @@ const newId=()=>"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,7
 $("cats").onclick=e=>{const b=e.target.closest(".cat");if(!b||b.disabled)return;
   const v=parseFloat(cur);if(!(v>0))return;
   const d=new Date();d.setDate(d.getDate()-dayOff);
-  const g={id:newId(),imp:Math.round(v*100)/100,cat:b.dataset.c,nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual",cuenta:payWith};
+  const g={id:newId(),imp:Math.round(v*100)/100,cat:b.dataset.c,tipo:modo,nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual",cuenta:payWith};
   gastos.push(g);putGasto(g);
   cur="0";$("note").value="";renderAmt();render();
-  const c=CATS.find(x=>x[0]===g.cat);const gm=cycOf(g.fecha),B=budget(gm);const left=B!==VARS?(B==null?null:B-spent(gm)):c[2]-spent(gm,g.cat);
+  if(g.tipo==="ingreso"){const src=SRCS.find(x=>x[0]===g.cat);document.querySelector('[data-modo="gasto"]').click();toast(`+${fmt2(g.imp)} CHF de ${src[1]} en ${PAYN[g.cuenta]}`,()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});return}
+  const c=CATS.find(x=>x[0]===g.cat);const gm=cycOf(g.fecha),B=budget(gm);const left=B!==VARS?(B==null?null:B+extra(gm)-spent(gm)):c[2]-spent(gm,g.cat);
   toast(`${fmt2(g.imp)} CHF en ${c[1]} (${PAYN[g.cuenta]})`+(left==null?"":` · quedan ${fmt(left)}`),()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});
 };
-function spent(m,cat){return gastos.filter(g=>cycOf(g.fecha)===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
+function extra(m){return gastos.filter(g=>g.tipo==="ingreso"&&cycOf(g.fecha)===m).reduce((a,g)=>a+g.imp,0)}
+function spent(m,cat){return gastos.filter(g=>g.tipo!=="ingreso"&&cycOf(g.fecha)===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
 function renderRecent(){
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
-  $("recent").innerHTML=r.length?r.map(g=>{const c=CATS.find(x=>x[0]===g.cat)||["","Otros"];const[,mo,da]=String(g.fecha).split("-");
-    return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.cuenta?" · "+esc(PAYN[g.cuenta]||""):""}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v">${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
+  $("recent").innerHTML=r.length?r.map(g=>{const inc=g.tipo==="ingreso";const c=inc?(SRCS.find(x=>x[0]===g.cat)||["","Ingreso"]):(CATS.find(x=>x[0]===g.cat)||["","Otros"]);const[,mo,da]=String(g.fecha).split("-");
+    return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.cuenta?" · "+esc(PAYN[g.cuenta]||""):""}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v${inc?" done":""}">${inc?"+":""}${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
     :`<li class="empty">Aún no hay gastos. Apunta el primero: tarda dos toques.</li>`;
   const m=nowCyc(),B=budget(m);for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent=B===VARS?"quedan "+fmt(c[2]-spent(m,c[0])):"llevas "+fmt(spent(m,c[0]))}
 }
@@ -347,13 +360,13 @@ function renderMes(){
       <p class="sub" style="margin:8px 0 12px">Suma lo que tienes de verdad disponible: efectivo, Revolut y el margen del banco. Llevas gastado ${fmt(s)} CHF.</p>
       <button class="btn pink wide" id="setdisp">Poner cantidad</button>`;
   }else{
-    const left=B-s;let extra="";
+    const X=extra(m);const left=B+X-s;let ex="";
     if(isNow){const d=new Date();d.setHours(0,0,0,0);const[cy,cm]=m.split("-").map(Number);const end=COBRO>1?new Date(cy,cm,COBRO-1):new Date(cy,cm,0);const rem=Math.round((end-d)/864e5)+1;
-      extra=left>0?`Unos <b>${fmt2(Math.floor(left/rem*10)/10)} CHF al día</b> durante los ${rem} días que quedan.`:`Te has pasado. Frena hasta el día ${COBRO>1?COBRO:1} y no toques el dinero de la tarjeta.`}
+      ex=left>0?`Unos <b>${fmt2(Math.floor(left/rem*10)/10)} CHF al día</b> durante los ${rem} días que quedan.`:`Te has pasado. Frena hasta el día ${COBRO>1?COBRO:1} y no toques el dinero de la tarjeta.`}
     $("hero").className="card hero"+(left<0?" neg":"");
     $("hero").innerHTML=`<p class="sub">${left>=0?(custom?"Te queda de verdad":"Te quedan para el día a día"):"Te has pasado en"}</p><div class="num">${fmt(Math.abs(left))} CHF</div>
-      <div class="bar"><i class="${s>B?"over":""}" style="width:${Math.min(100,B>0?s/B*100:100)}%"></i></div>
-      <p class="sub" style="margin-top:8px">Gastado ${fmt(s)} de ${fmt(B)} CHF. ${extra}</p>
+      <div class="bar"><i class="${s>B+X?"over":""}" style="width:${Math.min(100,B+X>0?s/(B+X)*100:100)}%"></i></div>
+      <p class="sub" style="margin-top:8px">Gastado ${fmt(s)} de ${fmt(B+X)} CHF${X?` (incluye ${fmt(X)} de ingresos extra)`:""}. ${ex}</p>
       <button class="btn ghost" id="setdisp" style="margin-top:10px;min-height:36px;font-size:14px">${custom?"Cambiar cantidad":"Tengo otra cantidad este mes"}</button>`;
   }
   $("catbars").innerHTML=CATS.map(c=>{const sp=spent(m,c[0]);
@@ -362,8 +375,9 @@ function renderMes(){
   const fj=fijos(m).reduce((a,f)=>a+f[1],0);
   const tk=tasks(m).filter(t=>t.v);
   const real=Math.max(s,B||0);
-  const sobra=CFG.ingreso-fj-tk.reduce((a,t)=>a+t.v,0)-real;
-  $("sumtbl").innerHTML=`<tr><td>Sueldo neto</td><td>${fmt(CFG.ingreso)}</td></tr>
+  const sobra=CFG.ingreso+extra(m)-fj-tk.reduce((a,t)=>a+t.v,0)-real;
+  const XI=extra(m);
+  $("sumtbl").innerHTML=`<tr><td>Sueldo neto</td><td>${fmt(CFG.ingreso)}</td></tr>${XI?`<tr><td>Ingresos extra</td><td>+${fmt(XI)}</td></tr>`:""}
     <tr><td>Fijos (alquiler, moto, seguro…)</td><td>−${fmt(fj)}</td></tr>
     ${tk.map(t=>`<tr><td>${esc(t.t)}</td><td>−${fmt(t.v)}</td></tr>`).join("")}
     <tr><td>Día a día ${s>B?"(real)":"(presupuesto)"}</td><td>−${fmt(real)}</td></tr>
