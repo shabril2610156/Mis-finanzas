@@ -1,7 +1,6 @@
 {
  "name": "Mis finanzas",
  "short_name": "Finanzas",
- "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#dff1f7",

@@ -227,7 +227,7 @@ const EMPTY_CFG={ingreso:0,deuda0:0,inicio:nowMes(),fin:addM(nowMes(),12),fijos:
 function loadCfg(){
   if(BUILTIN_CFG)return BUILTIN_CFG;
   try{const h=location.hash;if(h.startsWith("#cfg=")){const b=h.slice(5).replace(/-/g,"+").replace(/_/g,"/");
-    const j=JSON.parse(decodeURIComponent(escape(atob(b))));localStorage.setItem("fin27cfg",JSON.stringify(j));history.replaceState(null,"",location.pathname);return j}}catch(e){}
+    const j=JSON.parse(decodeURIComponent(escape(atob(b))));localStorage.setItem("fin27cfg",JSON.stringify(j));return j}}catch(e){}
   try{const j=JSON.parse(localStorage.getItem("fin27cfg")||"null");if(j)return j}catch(e){}
   return null;
 }
