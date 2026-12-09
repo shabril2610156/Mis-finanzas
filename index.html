@@ -184,6 +184,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 8</p>
   </section>
 </div>
 
@@ -556,6 +557,8 @@ if(NOCFG)setTimeout(()=>toast("Abre el enlace de configuración para cargar tus 
 function goLocal(){if(mode!=="cargando")return;mode="local";const keep=pending;pending=[];loadLocal();
   for(const g of keep)if(!gastos.some(x=>x.id===g.id))gastos.push(g);saveLocal();setSync(STANDALONE?"Guardado en el móvil":"Solo en este móvil",!STANDALONE);render()}
 function loadPx(){if(!STANDALONE)return;fetch("prices.json?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.nvda&&j.usdchf){PX=j;try{localStorage.setItem("fin27px",JSON.stringify(j))}catch(e){}render()}}).catch(()=>{})}
+if(STANDALONE&&"serviceWorker"in navigator){let reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!reloaded){reloaded=true;location.reload()}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
 if(STANDALONE){goLocal();loadPx();setInterval(loadPx,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadPx()});if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 else{
 (async()=>{
