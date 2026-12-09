@@ -63,7 +63,7 @@ h2{font-size:20px;margin:26px 0 10px;font-weight:700}
 .empty{color:var(--mute);font-size:14px;padding:6px 0}
 .mnav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}
 .mnav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
-.mnav b{font:700 18px "Space Grotesk",sans-serif;text-transform:capitalize}
+.mnav b{font:700 18px "Space Grotesk",sans-serif}
 .hero .num{font-size:clamp(44px,13vw,58px);font-weight:700;line-height:1;margin:6px 0}
 .hero.neg .num{color:var(--pink)}
 .bar{height:10px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:6px}
@@ -151,7 +151,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <div class="card" id="catbars"></div>
     <h2>El mes entero</h2>
     <div class="card"><table id="sumtbl"></table></div>
-    <p class="foot">Los fijos y los pagos del plan se cuentan como ya presupuestados. Aquí solo cuenta el día a día.</p>
+    <p class="foot">Cada mes va de cobro a cobro (del 19 al 18). Los fijos y los pagos del plan se cuentan como ya presupuestados; aquí solo cuenta el día a día.</p>
   </section>
 
   <section class="view" id="v-cuentas">
@@ -180,7 +180,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <div class="mnav"><button data-mv="-1" aria-label="Mes anterior">‹</button><b id="tname"></b><button data-mv="1" aria-label="Mes siguiente">›</button></div>
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
-    <p class="foot">Truco: el día que cobras, abre esta pestaña y hazlo todo de una vez.</p>
+    <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
   </section>
 </div>
 
@@ -214,6 +214,7 @@ const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","
 const pad2=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
 const nowMes=()=>ymd(new Date()).slice(0,7);
+const MES3=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const addM=(m,k)=>{let[y,mo]=m.split("-").map(Number);mo+=k;while(mo>12){mo-=12;y++}while(mo<1){mo+=12;y--}return y+"-"+pad2(mo)};
 const mName=m=>{const[y,mo]=m.split("-").map(Number);return MESES[mo-1]+" "+y};
 const fmt=n=>Math.round(n).toLocaleString("de-CH").replace(/[’']/g,"'");
@@ -232,7 +233,11 @@ function loadCfg(){
   return null;
 }
 const CFG=loadCfg()||EMPTY_CFG, NOCFG=CFG===EMPTY_CFG;
-const MIN=CFG.inicio, MAX=CFG.fin;
+const COBRO=CFG.cobro||19;
+const cycOf=f=>{const m=String(f).slice(0,7);return COBRO>1&&+String(f).slice(8,10)<COBRO?addM(m,-1):m};
+const nowCyc=()=>cycOf(ymd(new Date()));
+const cycName=m=>{if(COBRO<=1)return mName(m);const[,a]=m.split("-").map(Number);const n=addM(m,1);const[,b]=n.split("-").map(Number);return`${COBRO} ${MES3[a-1]} – ${COBRO-1} ${MES3[b-1]}`};
+const MIN=nowCyc()<CFG.inicio?nowCyc():CFG.inicio, MAX=CFG.fin;
 const clampM=m=>m<MIN?MIN:m>MAX?MAX:m;
 const inR=(m,a,b)=>(!a||m>=a)&&(!b||m<=b);
 function fijos(m){return CFG.fijos.filter(f=>inR(m,f[2],f[3])).map(f=>[f[0],f[1]])}
@@ -250,7 +255,7 @@ const VARS=CATS.reduce((a,c)=>a+c[2],0);
 /* ---------- state ---------- */
 let gastos=[], estado={checks:{},ajuste:null,cuentas:{},reglas:{}}, mode="cargando", estadoReady=false;
 let gcol=null, edoc=null, pending=[], writing=Promise.resolve();
-let cur="0", dayOff=0, viewM=clampM(nowMes()), tab="apuntar";
+let cur="0", dayOff=0, viewM=clampM(nowCyc()), tab="apuntar";
 function pagado(){let s=0;for(const m in estado.checks){const v=estado.checks[m]&&estado.checks[m].tarjeta;if(typeof v==="number")s+=v}return s}
 function saldo(){const a=estado.ajuste;const p=pagado();return a?a.saldo-(p-a.pagado):CFG.deuda0-p}
 function cuenta(k){return(estado.cuentas&&estado.cuentas[k])||(CFG.cuentas&&CFG.cuentas[k])||null}
@@ -304,27 +309,27 @@ $("cats").onclick=e=>{const b=e.target.closest(".cat");if(!b||b.disabled)return;
   const g={id:newId(),imp:Math.round(v*100)/100,cat:b.dataset.c,nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual"};
   gastos.push(g);putGasto(g);
   cur="0";$("note").value="";renderAmt();render();
-  const c=CATS.find(x=>x[0]===g.cat);const left=c[2]-spent(g.mes,g.cat);
+  const c=CATS.find(x=>x[0]===g.cat);const left=c[2]-spent(cycOf(g.fecha),g.cat);
   toast(`${fmt2(g.imp)} CHF en ${c[1]} · quedan ${fmt(left)}`,()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});
 };
-function spent(m,cat){return gastos.filter(g=>g.mes===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
+function spent(m,cat){return gastos.filter(g=>cycOf(g.fecha)===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
 function renderRecent(){
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
   $("recent").innerHTML=r.length?r.map(g=>{const c=CATS.find(x=>x[0]===g.cat)||["","Otros"];const[,mo,da]=String(g.fecha).split("-");
     return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v">${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
     :`<li class="empty">Aún no hay gastos. Apunta el primero: tarda dos toques.</li>`;
-  const m=nowMes();for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent="quedan "+fmt(c[2]-spent(m,c[0]))}
+  const m=nowCyc();for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent="quedan "+fmt(c[2]-spent(m,c[0]))}
 }
 $("recent").onclick=e=>{const id=e.target.closest("[data-del]")?.dataset.del;if(!id)return;const g=gastos.find(x=>x.id===id);if(!g)return;
   gastos=gastos.filter(x=>x.id!==id);delGasto(g);render();toast("Gasto borrado",()=>{gastos.push(g);putGasto(g);render()})};
 
 /* ---------- Mes ---------- */
 function renderMes(){
-  const m=viewM;$("mname").textContent=mName(m);
-  const s=spent(m), left=VARS-s, isNow=m===nowMes();
+  const m=viewM;$("mname").textContent=cycName(m);
+  const s=spent(m), left=VARS-s, isNow=m===nowCyc();
   let extra="";
-  if(isNow){const d=new Date();const dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();const rem=dim-d.getDate()+1;
-    extra=left>0?`Unos <b>${fmt(left/rem)} CHF al día</b> durante los ${rem} días que quedan.`:`Te has pasado. Frena hasta el día 1 y no toques el dinero de la tarjeta.`}
+  if(isNow){const d=new Date();d.setHours(0,0,0,0);const[cy,cm]=m.split("-").map(Number);const end=COBRO>1?new Date(cy,cm,COBRO-1):new Date(cy,cm,0);const rem=Math.round((end-d)/864e5)+1;
+    extra=left>0?`Unos <b>${fmt(left/rem)} CHF al día</b> durante los ${rem} días que quedan.`:`Te has pasado. Frena hasta el día ${COBRO>1?COBRO:1} y no toques el dinero de la tarjeta.`}
   $("hero").className="card hero"+(left<0?" neg":"");
   $("hero").innerHTML=`<p class="sub">${left>=0?"Te quedan para el día a día":"Te has pasado en"}</p><div class="num">${fmt(Math.abs(left))} CHF</div>
     <div class="bar"><i class="${s>VARS?"over":""}" style="width:${Math.min(100,s/VARS*100)}%"></i></div>
@@ -471,7 +476,7 @@ $("iok").onclick=async()=>{const on=imp.items.filter(i=>i.on);const acc=imp.acc;
 
 /* ---------- Tareas ---------- */
 function renderTareas(){
-  const m=viewM;$("tname").textContent=mName(m);
+  const m=viewM;$("tname").textContent=cycName(m);
   const tk=tasks(m), ch=estado.checks[m]||{};
   const done=tk.filter(t=>ch[t.k]!=null).length;
   $("tprog").textContent=`${done} de ${tk.length} hechas`;
