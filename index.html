@@ -149,8 +149,8 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <div class="card hero" id="hero"></div>
     <h2>Por categoría</h2>
     <div class="card" id="catbars"></div>
-    <h2>El mes entero</h2>
-    <div class="card"><table id="sumtbl"></table></div>
+    <div id="plansec"><h2>El mes entero</h2>
+    <div class="card"><table id="sumtbl"></table></div></div>
     <p class="foot">Cada mes va de cobro a cobro (del 19 al 18). Los fijos y los pagos del plan se cuentan como ya presupuestados; aquí solo cuenta el día a día.</p>
   </section>
 
@@ -253,13 +253,13 @@ function tasks(m){
 const VARS=CATS.reduce((a,c)=>a+c[2],0);
 
 /* ---------- state ---------- */
-let gastos=[], estado={checks:{},ajuste:null,cuentas:{},reglas:{}}, mode="cargando", estadoReady=false;
+let gastos=[], estado={checks:{},ajuste:null,cuentas:{},reglas:{},disp:{}}, mode="cargando", estadoReady=false;
 let gcol=null, edoc=null, pending=[], writing=Promise.resolve();
 let cur="0", dayOff=0, viewM=clampM(nowCyc()), tab="apuntar";
 function pagado(){let s=0;for(const m in estado.checks){const v=estado.checks[m]&&estado.checks[m].tarjeta;if(typeof v==="number")s+=v}return s}
 function saldo(){const a=estado.ajuste;const p=pagado();return a?a.saldo-(p-a.pagado):CFG.deuda0-p}
 function cuenta(k){return(estado.cuentas&&estado.cuentas[k])||(CFG.cuentas&&CFG.cuentas[k])||null}
-const normEstado=x=>({checks:JSON.parse(JSON.stringify(x.checks||{})),ajuste:x.ajuste?Object.assign({},x.ajuste):null,cuentas:JSON.parse(JSON.stringify(x.cuentas||{})),reglas:Object.assign({},x.reglas||{})});
+const normEstado=x=>({checks:JSON.parse(JSON.stringify(x.checks||{})),ajuste:x.ajuste?Object.assign({},x.ajuste):null,cuentas:JSON.parse(JSON.stringify(x.cuentas||{})),reglas:Object.assign({},x.reglas||{}),disp:Object.assign({},x.disp||{})});
 
 /* ---------- storage ---------- */
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem("fin27")||"null");if(j){gastos=j.gastos||[];estado=normEstado(j.estado||{})}}catch(e){}}
@@ -286,10 +286,11 @@ let tt=null, undoFn=null;
 function toast(msg,undo){$("tmsg").textContent=msg;undoFn=undo||null;$("tundo").hidden=!undo;$("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),undo?5000:2800)}
 $("tundo").onclick=()=>{if(undoFn)undoFn();$("toast").classList.remove("on")};
 let dlgFn=null;
-function ask(title,sub,val,fn){$("dt").textContent=title;$("ds").textContent=sub;$("dv").value=val;dlgFn=fn;$("dlg").classList.add("on");setTimeout(()=>$("dv").focus(),50)}
+let dlgEmpty=false;
+function ask(title,sub,val,fn,allowEmpty){dlgEmpty=!!allowEmpty;$("dt").textContent=title;$("ds").textContent=sub;$("dv").value=val;dlgFn=fn;$("dlg").classList.add("on");setTimeout(()=>$("dv").focus(),50)}
 const num=s=>{s=String(s).trim().replace(/[’'\s]|CHF/g,"");if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)};
 $("dno").onclick=()=>$("dlg").classList.remove("on");
-$("dok").onclick=()=>{const v=num($("dv").value);if(isNaN(v)){$("dv").focus();return}$("dlg").classList.remove("on");dlgFn&&dlgFn(v)};
+$("dok").onclick=()=>{if(dlgEmpty&&!$("dv").value.trim()){$("dlg").classList.remove("on");dlgFn&&dlgFn(null);return}const v=num($("dv").value);if(isNaN(v)){$("dv").focus();return}$("dlg").classList.remove("on");dlgFn&&dlgFn(v)};
 for(const id of ["dlg","idlg"])$(id).addEventListener("click",e=>{if(e.target.id===id)$(id).classList.remove("on")});
 
 /* ---------- Apuntar ---------- */
@@ -309,8 +310,8 @@ $("cats").onclick=e=>{const b=e.target.closest(".cat");if(!b||b.disabled)return;
   const g={id:newId(),imp:Math.round(v*100)/100,cat:b.dataset.c,nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual"};
   gastos.push(g);putGasto(g);
   cur="0";$("note").value="";renderAmt();render();
-  const c=CATS.find(x=>x[0]===g.cat);const left=c[2]-spent(cycOf(g.fecha),g.cat);
-  toast(`${fmt2(g.imp)} CHF en ${c[1]} · quedan ${fmt(left)}`,()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});
+  const c=CATS.find(x=>x[0]===g.cat);const gm=cycOf(g.fecha),B=budget(gm);const left=B!==VARS?(B==null?null:B-spent(gm)):c[2]-spent(gm,g.cat);
+  toast(`${fmt2(g.imp)} CHF en ${c[1]}`+(left==null?"":` · quedan ${fmt(left)}`),()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});
 };
 function spent(m,cat){return gastos.filter(g=>cycOf(g.fecha)===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
 function renderRecent(){
@@ -318,33 +319,48 @@ function renderRecent(){
   $("recent").innerHTML=r.length?r.map(g=>{const c=CATS.find(x=>x[0]===g.cat)||["","Otros"];const[,mo,da]=String(g.fecha).split("-");
     return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v">${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
     :`<li class="empty">Aún no hay gastos. Apunta el primero: tarda dos toques.</li>`;
-  const m=nowCyc();for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent="quedan "+fmt(c[2]-spent(m,c[0]))}
+  const m=nowCyc(),B=budget(m);for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent=B===VARS?"quedan "+fmt(c[2]-spent(m,c[0])):"llevas "+fmt(spent(m,c[0]))}
 }
 $("recent").onclick=e=>{const id=e.target.closest("[data-del]")?.dataset.del;if(!id)return;const g=gastos.find(x=>x.id===id);if(!g)return;
   gastos=gastos.filter(x=>x.id!==id);delGasto(g);render();toast("Gasto borrado",()=>{gastos.push(g);putGasto(g);render()})};
 
 /* ---------- Mes ---------- */
+function budget(m){const d=estado.disp&&estado.disp[m];return typeof d==="number"?d:(m<CFG.inicio?null:VARS)}
 function renderMes(){
   const m=viewM;$("mname").textContent=cycName(m);
-  const s=spent(m), left=VARS-s, isNow=m===nowCyc();
-  let extra="";
-  if(isNow){const d=new Date();d.setHours(0,0,0,0);const[cy,cm]=m.split("-").map(Number);const end=COBRO>1?new Date(cy,cm,COBRO-1):new Date(cy,cm,0);const rem=Math.round((end-d)/864e5)+1;
-    extra=left>0?`Unos <b>${fmt(left/rem)} CHF al día</b> durante los ${rem} días que quedan.`:`Te has pasado. Frena hasta el día ${COBRO>1?COBRO:1} y no toques el dinero de la tarjeta.`}
-  $("hero").className="card hero"+(left<0?" neg":"");
-  $("hero").innerHTML=`<p class="sub">${left>=0?"Te quedan para el día a día":"Te has pasado en"}</p><div class="num">${fmt(Math.abs(left))} CHF</div>
-    <div class="bar"><i class="${s>VARS?"over":""}" style="width:${Math.min(100,s/VARS*100)}%"></i></div>
-    <p class="sub" style="margin-top:8px">Gastado ${fmt(s)} de ${fmt(VARS)} CHF. ${extra}</p>`;
-  $("catbars").innerHTML=CATS.map(c=>{const sp=spent(m,c[0]);return`<div class="row"><div class="rl"><span>${c[1]}</span><span class="num">${fmt(sp)} / ${fmt(c[2])}</span></div><div class="bar"><i class="${sp>c[2]?"over":""}" style="width:${Math.min(100,sp/c[2]*100)}%"></i></div></div>`}).join("");
+  const B=budget(m), custom=B!==VARS, s=spent(m), isNow=m===nowCyc();
+  $("plansec").hidden=m<CFG.inicio;
+  if(B==null){
+    $("hero").className="card hero";
+    $("hero").innerHTML=`<p class="sub">Antes de empezar el plan</p><div class="num" style="font-size:30px;line-height:1.15">¿Con cuánto dinero cuentas hasta el día ${COBRO-1||"final"}?</div>
+      <p class="sub" style="margin:8px 0 12px">Suma lo que tienes de verdad disponible: efectivo, Revolut y el margen del banco. Llevas gastado ${fmt(s)} CHF.</p>
+      <button class="btn pink wide" id="setdisp">Poner cantidad</button>`;
+  }else{
+    const left=B-s;let extra="";
+    if(isNow){const d=new Date();d.setHours(0,0,0,0);const[cy,cm]=m.split("-").map(Number);const end=COBRO>1?new Date(cy,cm,COBRO-1):new Date(cy,cm,0);const rem=Math.round((end-d)/864e5)+1;
+      extra=left>0?`Unos <b>${fmt2(Math.floor(left/rem*10)/10)} CHF al día</b> durante los ${rem} días que quedan.`:`Te has pasado. Frena hasta el día ${COBRO>1?COBRO:1} y no toques el dinero de la tarjeta.`}
+    $("hero").className="card hero"+(left<0?" neg":"");
+    $("hero").innerHTML=`<p class="sub">${left>=0?(custom?"Te queda de verdad":"Te quedan para el día a día"):"Te has pasado en"}</p><div class="num">${fmt(Math.abs(left))} CHF</div>
+      <div class="bar"><i class="${s>B?"over":""}" style="width:${Math.min(100,B>0?s/B*100:100)}%"></i></div>
+      <p class="sub" style="margin-top:8px">Gastado ${fmt(s)} de ${fmt(B)} CHF. ${extra}</p>
+      <button class="btn ghost" id="setdisp" style="margin-top:10px;min-height:36px;font-size:14px">${custom?"Cambiar cantidad":"Tengo otra cantidad este mes"}</button>`;
+  }
+  $("catbars").innerHTML=CATS.map(c=>{const sp=spent(m,c[0]);
+    if(custom)return`<div class="row"><div class="rl"><span>${c[1]}</span><span class="num">${fmt(sp)}</span></div></div>`;
+    return`<div class="row"><div class="rl"><span>${c[1]}</span><span class="num">${fmt(sp)} / ${fmt(c[2])}</span></div><div class="bar"><i class="${sp>c[2]?"over":""}" style="width:${Math.min(100,sp/c[2]*100)}%"></i></div></div>`}).join("");
   const fj=fijos(m).reduce((a,f)=>a+f[1],0);
   const tk=tasks(m).filter(t=>t.v);
-  const real=Math.max(s,VARS);
+  const real=Math.max(s,B||0);
   const sobra=CFG.ingreso-fj-tk.reduce((a,t)=>a+t.v,0)-real;
   $("sumtbl").innerHTML=`<tr><td>Sueldo neto</td><td>${fmt(CFG.ingreso)}</td></tr>
     <tr><td>Fijos (alquiler, moto, seguro…)</td><td>−${fmt(fj)}</td></tr>
     ${tk.map(t=>`<tr><td>${esc(t.t)}</td><td>−${fmt(t.v)}</td></tr>`).join("")}
-    <tr><td>Día a día ${s>VARS?"(real)":"(presupuesto)"}</td><td>−${fmt(real)}</td></tr>
+    <tr><td>Día a día ${s>B?"(real)":"(presupuesto)"}</td><td>−${fmt(real)}</td></tr>
     <tr class="tot${sobra<0?" neg":""}"><td>${sobra>=0?"Margen que sobra":"Falta"}</td><td>${sobra<0?"−":""}${fmt(Math.abs(sobra))}</td></tr>`;
 }
+$("hero").addEventListener("click",e=>{if(e.target.id!=="setdisp"||!ready())return;const m=viewM;const B=budget(m);
+  ask("Dinero para el día a día",`Lo que de verdad puedes gastar del ${cycName(m)}. Déjalo vacío para volver a ${fmt(VARS)}.`,B!=null&&B!==VARS?String(B):"",v=>{
+    const d=Object.assign({},estado.disp||{});if(v===null)delete d[m];else d[m]=Math.round(v*100)/100;estado.disp=d;putEstado();render();toast("Cantidad guardada")},true)});
 
 /* ---------- Cuentas ---------- */
 function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());const c=cuenta(k);return c?c.saldo:null}
