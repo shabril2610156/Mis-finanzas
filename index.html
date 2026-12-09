@@ -184,7 +184,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 8</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 9</p>
   </section>
 </div>
 
@@ -398,8 +398,8 @@ function renderCuentas(){
   $("net").className="card hero"+(net<0?" neg":"");
   $("net").innerHTML=`<p class="sub">Patrimonio neto hoy</p><div class="num">${net<0?"−":""}${fmt(Math.abs(net))} CHF</div><p class="sub">Lo que tienes menos lo que debes${miss?`. Falta el saldo de ${miss} cuenta${miss>1?"s":""}.`:"."}</p>`;
   $("accs").innerHTML=ACCS.map(a=>{const v=accVal(a[0]);const c=cuenta(a[0]);
-    const L=a[0]==="nvidia"?nvLive():null;const sub=a[0]==="tarjeta"?"Baja al pagar, sube si la usas":L!=null?`${fmt2(c.acciones)} acciones · $${fmt2(PX.nvda.usd)}${PX.nvda.chg!=null?` (${PX.nvda.chg>0?"+":""}${fmt2(PX.nvda.chg)} % hoy)`:""} · ${hace(PX.t)}`:a[0]==="nvidia"&&STANDALONE?"Toca y pon cuántas acciones tienes":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
-    return`<button class="acc" data-acc="${a[0]}"><span class="dot" style="background:${a[2]}"></span><span class="what"><b>${a[1]}</b><i>${esc(sub)}</i></span><span class="v${v<0?" neg":""}">${v==null?"—":(v<0?"−":"")+fmt(Math.abs(v))}</span></button>`}).join("");
+    const L=a[0]==="nvidia"?nvLive():null;const sub=a[0]==="tarjeta"?"Baja al pagar, sube si la usas":L!=null?`$${fmt2(PX.nvda.usd)}${PX.nvda.chg!=null?` (${PX.nvda.chg>0?"+":""}${fmt2(PX.nvda.chg)} % hoy)`:""} · ${hace(PX.t)}`:a[0]==="nvidia"&&STANDALONE?"Toca y pon cuántas acciones tienes":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
+    return`<button class="acc" data-acc="${a[0]}"><span class="dot" style="background:${a[2]}"></span><span class="what"><b>${a[1]}</b><i>${esc(sub)}</i>${a[0]==="nvidia"&&CFG.nvMeta&&c&&c.acciones?`<span class="bar" style="display:block"><i style="width:${Math.min(100,c.acciones/CFG.nvMeta*100)}%;background:#76b900"></i></span><i>${fmt2(c.acciones)} de ${CFG.nvMeta} acciones</i>`:""}</span><span class="v${v<0?" neg":""}">${v==null?"—":(v<0?"−":"")+fmt(Math.abs(v))}</span></button>`}).join("");
   const sd=Math.max(0,saldo());
   const base=estado.ajuste?estado.ajuste.saldo+estado.ajuste.pagado:CFG.deuda0;
   $("melt").style.width=Math.min(100,Math.max(0,(1-sd/Math.max(base,1))*100))+"%";
@@ -539,7 +539,7 @@ $("tasks").onclick=e=>{const b=e.target.closest(".task");if(!b||!ready())return;
   const ch=Object.assign({},estado.checks[m]||{});
   const commit=val=>{if(val===undefined)delete ch[k];else ch[k]=val;estado.checks=Object.assign({},estado.checks,{[m]:ch});putEstado();render()};
   if(ch[k]!=null){commit(undefined);return}
-  if(t.v!=null)ask(t.t,"¿Cuánto has pagado? Cambia el número si no fue exacto.",String(Math.round(t.v)),v=>{commit(v);if(k==="tarjeta")toast("Pago apuntado. La deuda ya ha bajado.")});
+  if(t.v!=null)ask(t.t,"¿Cuánto has pagado? Cambia el número si no fue exacto.",String(Math.round(t.v)),v=>{commit(v);if(k==="nvda"&&PX&&PX.nvda&&PX.usdchf){const c=cuenta("nvidia");if(c&&c.acciones){const n=v/(PX.nvda.usd*PX.usdchf);estado.cuentas=Object.assign({},estado.cuentas,{nvidia:Object.assign({},c,{acciones:Math.round((c.acciones+n)*1e6)/1e6})});putEstado();render();toast(`≈ +${fmt2(Math.round(n*1000)/1000)} acciones. Corrige en Cuentas si Revolut dice otra cosa.`);return}}if(k==="tarjeta")toast("Pago apuntado. La deuda ya ha bajado.")});
   else{commit(true);if(k==="importar"){tab="cuentas";showTab()}}
 };
 
