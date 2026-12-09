@@ -42,6 +42,7 @@ h2{font-size:20px;margin:26px 0 10px;font-weight:700}
 .amt .num{font-size:clamp(48px,15vw,64px);font-weight:700;line-height:1}
 .amt small{font-size:18px;color:var(--mute);font-weight:600}
 .daybtn{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.paywith{align-items:center;flex-wrap:wrap}.paywith .seg.on{background:var(--pink);border-color:var(--pink);color:#fff}
 .seg{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:6px 14px;font:500 14px Inter,sans-serif;min-height:36px}
 .seg.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -136,6 +137,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <h1>Apuntar gasto</h1>
     <div class="amt"><span class="num" id="amt">0</span><small>CHF</small></div>
     <div class="daybtn"><button class="seg on" data-day="0">Hoy</button><button class="seg" data-day="1">Ayer</button></div>
+    <div class="daybtn paywith" id="pay"><span class="sub">Pagado con</span><button class="seg" data-pay="ubs">UBS</button><button class="seg" data-pay="revolut">Revolut</button><button class="seg" data-pay="tarjeta">Tarjeta</button></div>
     <div class="pad" id="pad"></div>
     <p class="hint" id="hint">Escribe el importe y toca la categoría</p>
     <div class="cats" id="cats"></div>
@@ -259,7 +261,9 @@ let gastos=[], estado={checks:{},ajuste:null,cuentas:{},reglas:{},disp:{}}, mode
 let gcol=null, edoc=null, pending=[], writing=Promise.resolve();
 let cur="0", dayOff=0, viewM=clampM(nowCyc()), tab="apuntar";
 function pagado(){let s=0;for(const m in estado.checks){const v=estado.checks[m]&&estado.checks[m].tarjeta;if(typeof v==="number")s+=v}return s}
-function saldo(){const a=estado.ajuste;const p=pagado();return a?a.saldo-(p-a.pagado):CFG.deuda0-p}
+const since=c=>c?(c.ts||Date.parse(c.fecha+"T00:00:00")||0):0;
+const usado=(k,from)=>gastos.filter(g=>g.cuenta===k&&g.fuente==="manual"&&g.t>from).reduce((a,g)=>a+g.imp,0);
+function saldo(){const a=estado.ajuste;const p=pagado();return (a?a.saldo-(p-a.pagado):CFG.deuda0-p)+usado("tarjeta",a?since(a):0)}
 function cuenta(k){return(estado.cuentas&&estado.cuentas[k])||(CFG.cuentas&&CFG.cuentas[k])||null}
 const normEstado=x=>({checks:JSON.parse(JSON.stringify(x.checks||{})),ajuste:x.ajuste?Object.assign({},x.ajuste):null,cuentas:JSON.parse(JSON.stringify(x.cuentas||{})),reglas:Object.assign({},x.reglas||{}),disp:Object.assign({},x.disp||{})});
 
@@ -304,22 +308,27 @@ $("pad").onclick=e=>{const k=e.target.closest("button")?.dataset.k;if(!k)return;
   else{if(cur.includes(".")&&cur.split(".")[1].length>=2)return;if(cur.replace(".","").length>=6)return;cur=cur==="0"?k:cur+k}
   renderAmt()};
 function renderAmt(){$("amt").textContent=cur.replace(".",",");const ok=parseFloat(cur)>0;for(const b of document.querySelectorAll(".cat"))b.disabled=!ok;$("hint").textContent=ok?"Ahora toca la categoría":"Escribe el importe y toca la categoría"}
-document.querySelectorAll(".seg").forEach(b=>b.onclick=()=>{dayOff=+b.dataset.day;document.querySelectorAll(".seg").forEach(x=>x.classList.toggle("on",x===b))});
+const PAYN={ubs:"UBS",revolut:"Revolut",tarjeta:"Tarjeta"};
+let payWith="ubs";try{const pw=localStorage.getItem("fin27pay");if(PAYN[pw])payWith=pw}catch(e){}
+function renderPay(){document.querySelectorAll("[data-pay]").forEach(x=>x.classList.toggle("on",x.dataset.pay===payWith))}
+$("pay").onclick=e=>{const b=e.target.closest("[data-pay]");if(!b)return;payWith=b.dataset.pay;try{localStorage.setItem("fin27pay",payWith)}catch(e){}renderPay()};
+renderPay();
+document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{dayOff=+b.dataset.day;document.querySelectorAll("[data-day]").forEach(x=>x.classList.toggle("on",x===b))});
 const newId=()=>"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 $("cats").onclick=e=>{const b=e.target.closest(".cat");if(!b||b.disabled)return;
   const v=parseFloat(cur);if(!(v>0))return;
   const d=new Date();d.setDate(d.getDate()-dayOff);
-  const g={id:newId(),imp:Math.round(v*100)/100,cat:b.dataset.c,nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual"};
+  const g={id:newId(),imp:Math.round(v*100)/100,cat:b.dataset.c,nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual",cuenta:payWith};
   gastos.push(g);putGasto(g);
   cur="0";$("note").value="";renderAmt();render();
   const c=CATS.find(x=>x[0]===g.cat);const gm=cycOf(g.fecha),B=budget(gm);const left=B!==VARS?(B==null?null:B-spent(gm)):c[2]-spent(gm,g.cat);
-  toast(`${fmt2(g.imp)} CHF en ${c[1]}`+(left==null?"":` · quedan ${fmt(left)}`),()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});
+  toast(`${fmt2(g.imp)} CHF en ${c[1]} (${PAYN[g.cuenta]})`+(left==null?"":` · quedan ${fmt(left)}`),()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});
 };
 function spent(m,cat){return gastos.filter(g=>cycOf(g.fecha)===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
 function renderRecent(){
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
   $("recent").innerHTML=r.length?r.map(g=>{const c=CATS.find(x=>x[0]===g.cat)||["","Otros"];const[,mo,da]=String(g.fecha).split("-");
-    return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v">${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
+    return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.cuenta?" · "+esc(PAYN[g.cuenta]||""):""}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v">${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
     :`<li class="empty">Aún no hay gastos. Apunta el primero: tarda dos toques.</li>`;
   const m=nowCyc(),B=budget(m);for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent=B===VARS?"quedan "+fmt(c[2]-spent(m,c[0])):"llevas "+fmt(spent(m,c[0]))}
 }
@@ -365,13 +374,13 @@ $("hero").addEventListener("click",e=>{if(e.target.id!=="setdisp"||!ready())retu
     const d=Object.assign({},estado.disp||{});if(v===null)delete d[m];else d[m]=Math.round(v*100)/100;estado.disp=d;putEstado();render();toast("Cantidad guardada")},true)});
 
 /* ---------- Cuentas ---------- */
-function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());const c=cuenta(k);return c?c.saldo:null}
+function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());const c=cuenta(k);return c?c.saldo-(k==="nvidia"?0:usado(k,since(c))):null}
 function renderCuentas(){
   let net=0,miss=0;for(const a of ACCS){const v=accVal(a[0]);if(v==null)miss++;else net+=v}
   $("net").className="card hero"+(net<0?" neg":"");
   $("net").innerHTML=`<p class="sub">Patrimonio neto hoy</p><div class="num">${net<0?"−":""}${fmt(Math.abs(net))} CHF</div><p class="sub">Lo que tienes menos lo que debes${miss?`. Falta el saldo de ${miss} cuenta${miss>1?"s":""}.`:"."}</p>`;
   $("accs").innerHTML=ACCS.map(a=>{const v=accVal(a[0]);const c=cuenta(a[0]);
-    const sub=a[0]==="tarjeta"?"Baja sola al marcar los pagos":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
+    const sub=a[0]==="tarjeta"?"Baja al pagar, sube si la usas":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
     return`<button class="acc" data-acc="${a[0]}"><span class="dot" style="background:${a[2]}"></span><span class="what"><b>${a[1]}</b><i>${esc(sub)}</i></span><span class="v${v<0?" neg":""}">${v==null?"—":(v<0?"−":"")+fmt(Math.abs(v))}</span></button>`}).join("");
   const sd=Math.max(0,saldo());
   const base=estado.ajuste?estado.ajuste.saldo+estado.ajuste.pagado:CFG.deuda0;
@@ -389,9 +398,9 @@ $("accs").onclick=e=>{const b=e.target.closest("[data-acc]");if(!b||!ready())ret
   if(k==="tarjeta"){$("fixv").focus();return}
   const a=ACCS.find(x=>x[0]===k),c=cuenta(k);
   ask(a[1],k==="nvidia"?"Valor actual de la posición en CHF (míralo en Revolut).":"Saldo de hoy en CHF. Si estás en negativo, pon el signo menos.",c?String(c.saldo):"",v=>{
-    estado.cuentas=Object.assign({},estado.cuentas,{[k]:{saldo:Math.round(v*100)/100,fecha:ymd(new Date())}});putEstado();render();toast("Saldo actualizado")})};
+    estado.cuentas=Object.assign({},estado.cuentas,{[k]:{saldo:Math.round(v*100)/100,fecha:ymd(new Date()),ts:Date.now()}});putEstado();render();toast("Saldo actualizado")})};
 $("fixb").onclick=()=>{const v=num($("fixv").value);if(isNaN(v)||!ready())return;
-  estado.ajuste={saldo:v,pagado:pagado(),fecha:ymd(new Date())};putEstado();$("fixv").value="";render();toast("Saldo de la tarjeta corregido")};
+  estado.ajuste={saldo:v,pagado:pagado(),fecha:ymd(new Date()),ts:Date.now()};putEstado();$("fixv").value="";render();toast("Saldo de la tarjeta corregido")};
 $("backup").addEventListener("click",e=>{if(e.target.id!=="bk")return;
   const blob=new Blob([JSON.stringify({v:1,cfg:CFG,gastos,estado},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mis-finanzas-"+ymd(new Date())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia guardada")});
@@ -489,7 +498,7 @@ $("ilist").onchange=e=>{const t=e.target;
 $("ino").onclick=()=>{$("idlg").classList.remove("on");imp=null};
 $("iok").onclick=async()=>{const on=imp.items.filter(i=>i.on);const acc=imp.acc;$("idlg").classList.remove("on");
   const base=Date.now();const add=on.map((i,n)=>({id:newId()+n,imp:i.imp,cat:i.cat,nota:i.desc.slice(0,60),fecha:i.fecha,mes:i.fecha.slice(0,7),t:base+n,fuente:"csv",cuenta:acc}));
-  if(imp.lastBal&&acc!=="tarjeta"&&!isNaN(imp.lastBal.bal))estado.cuentas=Object.assign({},estado.cuentas,{[acc]:{saldo:imp.lastBal.bal,fecha:imp.lastBal.fecha}});
+  if(imp.lastBal&&acc!=="tarjeta"&&!isNaN(imp.lastBal.bal))estado.cuentas=Object.assign({},estado.cuentas,{[acc]:{saldo:imp.lastBal.bal,fecha:imp.lastBal.fecha,ts:Date.now()}});
   imp=null;gastos=gastos.concat(add);render();
   if(mode==="db"){toast(`Guardando ${add.length} gastos…`);for(const g of add){try{await gcol.doc(g.id).set(g)}catch(e){toast("Se cortó a mitad. Revisa la conexión.");break}}}
   putEstado();if(mode==="local")saveLocal();
