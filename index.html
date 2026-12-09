@@ -294,7 +294,7 @@ $("tundo").onclick=()=>{if(undoFn)undoFn();$("toast").classList.remove("on")};
 let dlgFn=null;
 let dlgEmpty=false;
 function ask(title,sub,val,fn,allowEmpty){dlgEmpty=!!allowEmpty;$("dt").textContent=title;$("ds").textContent=sub;$("dv").value=val;dlgFn=fn;$("dlg").classList.add("on");setTimeout(()=>$("dv").focus(),50)}
-const num=s=>{s=String(s).trim().replace(/[’'\s]|CHF/g,"");if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)};
+const num=s=>{s=String(s).trim().replace(/[’'\s]|CHF/g,"");if(/^-?\d+,\d+$/.test(s))s=s.replace(",",".");if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)};
 $("dno").onclick=()=>$("dlg").classList.remove("on");
 $("dok").onclick=()=>{if(dlgEmpty&&!$("dv").value.trim()){$("dlg").classList.remove("on");dlgFn&&dlgFn(null);return}const v=num($("dv").value);if(isNaN(v)){$("dv").focus();return}$("dlg").classList.remove("on");dlgFn&&dlgFn(v)};
 for(const id of ["dlg","idlg"])$(id).addEventListener("click",e=>{if(e.target.id===id)$(id).classList.remove("on")});
@@ -374,13 +374,16 @@ $("hero").addEventListener("click",e=>{if(e.target.id!=="setdisp"||!ready())retu
     const d=Object.assign({},estado.disp||{});if(v===null)delete d[m];else d[m]=Math.round(v*100)/100;estado.disp=d;putEstado();render();toast("Cantidad guardada")},true)});
 
 /* ---------- Cuentas ---------- */
-function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());const c=cuenta(k);return c?c.saldo-(k==="nvidia"?0:usado(k,since(c))):null}
+let PX=null;try{PX=JSON.parse(localStorage.getItem("fin27px")||"null")}catch(e){}
+function nvLive(){const c=cuenta("nvidia");if(!c||!c.acciones||!PX||!PX.nvda||!PX.usdchf)return null;return c.acciones*PX.nvda.usd*PX.usdchf}
+function hace(iso){const m=Math.round((Date.now()-Date.parse(iso))/6e4);if(!(m>=0))return"";if(m<60)return"hace "+m+" min";const h=Math.round(m/60);if(h<48)return"hace "+h+" h";return"hace "+Math.round(h/24)+" días"}
+function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());if(k==="nvidia"){const L=nvLive();if(L!=null)return L}const c=cuenta(k);return c?c.saldo-(k==="nvidia"?0:usado(k,since(c))):null}
 function renderCuentas(){
   let net=0,miss=0;for(const a of ACCS){const v=accVal(a[0]);if(v==null)miss++;else net+=v}
   $("net").className="card hero"+(net<0?" neg":"");
   $("net").innerHTML=`<p class="sub">Patrimonio neto hoy</p><div class="num">${net<0?"−":""}${fmt(Math.abs(net))} CHF</div><p class="sub">Lo que tienes menos lo que debes${miss?`. Falta el saldo de ${miss} cuenta${miss>1?"s":""}.`:"."}</p>`;
   $("accs").innerHTML=ACCS.map(a=>{const v=accVal(a[0]);const c=cuenta(a[0]);
-    const sub=a[0]==="tarjeta"?"Baja al pagar, sube si la usas":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
+    const L=a[0]==="nvidia"?nvLive():null;const sub=a[0]==="tarjeta"?"Baja al pagar, sube si la usas":L!=null?`${fmt2(c.acciones)} acciones · $${fmt2(PX.nvda.usd)}${PX.nvda.chg!=null?` (${PX.nvda.chg>0?"+":""}${fmt2(PX.nvda.chg)} % hoy)`:""} · ${hace(PX.t)}`:a[0]==="nvidia"&&STANDALONE?"Toca y pon cuántas acciones tienes":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
     return`<button class="acc" data-acc="${a[0]}"><span class="dot" style="background:${a[2]}"></span><span class="what"><b>${a[1]}</b><i>${esc(sub)}</i></span><span class="v${v<0?" neg":""}">${v==null?"—":(v<0?"−":"")+fmt(Math.abs(v))}</span></button>`}).join("");
   const sd=Math.max(0,saldo());
   const base=estado.ajuste?estado.ajuste.saldo+estado.ajuste.pagado:CFG.deuda0;
@@ -397,6 +400,8 @@ function renderCuentas(){
 $("accs").onclick=e=>{const b=e.target.closest("[data-acc]");if(!b||!ready())return;const k=b.dataset.acc;
   if(k==="tarjeta"){$("fixv").focus();return}
   const a=ACCS.find(x=>x[0]===k),c=cuenta(k);
+  if(k==="nvidia"&&STANDALONE){ask("Acciones de Nvidia","Cuántas acciones tienes (míralo en Revolut, por ejemplo 15.89). El valor se actualiza solo con el precio del mercado.",c&&c.acciones?String(c.acciones):"",v=>{
+    estado.cuentas=Object.assign({},estado.cuentas,{nvidia:Object.assign({},c||{saldo:0,fecha:ymd(new Date())},{acciones:v})});putEstado();render();loadPx();toast("Acciones guardadas")});return}
   ask(a[1],k==="nvidia"?"Valor actual de la posición en CHF (míralo en Revolut).":"Saldo de hoy en CHF. Si estás en negativo, pon el signo menos.",c?String(c.saldo):"",v=>{
     estado.cuentas=Object.assign({},estado.cuentas,{[k]:{saldo:Math.round(v*100)/100,fecha:ymd(new Date()),ts:Date.now()}});putEstado();render();toast("Saldo actualizado")})};
 $("fixb").onclick=()=>{const v=num($("fixv").value);if(isNaN(v)||!ready())return;
@@ -536,7 +541,8 @@ if(NOCFG)setTimeout(()=>toast("Abre el enlace de configuración para cargar tus 
 /* ---------- connect ---------- */
 function goLocal(){if(mode!=="cargando")return;mode="local";const keep=pending;pending=[];loadLocal();
   for(const g of keep)if(!gastos.some(x=>x.id===g.id))gastos.push(g);saveLocal();setSync(STANDALONE?"Guardado en el móvil":"Solo en este móvil",!STANDALONE);render()}
-if(STANDALONE){goLocal();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
+function loadPx(){if(!STANDALONE)return;fetch("prices.json?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.nvda&&j.usdchf){PX=j;try{localStorage.setItem("fin27px",JSON.stringify(j))}catch(e){}render()}}).catch(()=>{})}
+if(STANDALONE){goLocal();loadPx();setInterval(loadPx,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadPx()});if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 else{
 (async()=>{
   try{
