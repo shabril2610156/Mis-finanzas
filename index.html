@@ -109,9 +109,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;display:flex;gap:12px;align-items:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;width:max-content;max-width:92vw}
 .toast.on{opacity:1;pointer-events:auto}
 .toast button{background:transparent;border:0;color:var(--pink);font:700 14px Inter,sans-serif;min-height:32px;white-space:nowrap}
-.dlg{position:fixed;inset:0;background:rgba(6,34,46,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.dlg{position:fixed;inset:0;background:rgba(6,34,46,.5);display:none;align-items:flex-start;justify-content:center;z-index:20}
 .dlg.on{display:flex}
-.dlg>.card{width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom) + 20px);max-height:92vh;overflow-y:auto}
+.dlg>.card{width:100%;max-width:520px;border-radius:0 0 22px 22px;padding:calc(env(safe-area-inset-top) + 18px) 16px 18px;max-height:92vh;overflow-y:auto}
+#idlg>.card{border-radius:0 0 22px 22px}
 .dlg .big{width:100%;font:700 28px "Space Grotesk",sans-serif;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:10px 0 14px}
 .acts{display:flex;gap:8px}.acts .btn{flex:1}
 .foot{color:var(--mute);font-size:13px;margin-top:18px}
@@ -160,7 +161,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 13</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 14</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -185,7 +186,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 13</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 14</p>
   </section>
 </div>
 
@@ -199,7 +200,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo" hidden>Deshacer</button></div>
 <div class="dlg" id="dlg"><div class="card">
   <b id="dt"></b><p class="sub" id="ds"></p>
-  <input class="big" id="dv" inputmode="decimal">
+  <input class="big" id="dv" inputmode="decimal" enterkeyhint="done">
   <div class="acts"><button class="btn ghost" id="dno">Cancelar</button><button class="btn pink" id="dok">Hecho</button></div>
 </div></div>
 <div class="dlg" id="idlg"><div class="card">
@@ -299,6 +300,7 @@ let dlgEmpty=false;
 function ask(title,sub,val,fn,allowEmpty){dlgEmpty=!!allowEmpty;$("dt").textContent=title;$("ds").textContent=sub;$("dv").value=val;dlgFn=fn;$("dlg").classList.add("on");setTimeout(()=>$("dv").focus(),50)}
 const num=s=>{s=String(s).trim().replace(/[’'\s]|CHF/g,"");if(/^-?\d+,\d+$/.test(s))s=s.replace(",",".");if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)};
 $("dno").onclick=()=>$("dlg").classList.remove("on");
+$("dv").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("dok").click()}});
 $("dok").onclick=()=>{if(dlgEmpty&&!$("dv").value.trim()){$("dlg").classList.remove("on");dlgFn&&dlgFn(null);return}const v=num($("dv").value);if(isNaN(v)){$("dv").focus();return}$("dlg").classList.remove("on");dlgFn&&dlgFn(v)};
 for(const id of ["dlg","idlg"])$(id).addEventListener("click",e=>{if(e.target.id===id)$(id).classList.remove("on")});
 
@@ -399,7 +401,7 @@ function renderCuentas(){
   $("net").className="card hero"+(net<0?" neg":"");
   $("net").innerHTML=`<p class="sub">Patrimonio neto hoy</p><div class="num">${net<0?"−":""}${fmt(Math.abs(net))} CHF</div><p class="sub">Lo que tienes menos lo que debes${miss?`. Falta el saldo de ${miss} cuenta${miss>1?"s":""}.`:"."}</p>`;
   $("accs").innerHTML=ACCS.map(a=>{const v=accVal(a[0]);const c=cuenta(a[0]);
-    const L=a[0]==="nvidia"?nvLive():null;const sub=a[0]==="tarjeta"?"Toca para poner lo que debes hoy":L!=null?`${c.costeUsd?(()=>{const vu=c.acciones*PX.nvda.usd,d=vu-c.costeUsd,pc=d/c.costeUsd*100;return`Desde tu compra: ${d<0?"pierdes":"ganas"} $${fmt(Math.abs(d))} (${fmt(Math.abs(d*PX.usdchf))} CHF) · `})():""}$${fmt2(PX.nvda.usd)}${PX.nvda.chg!=null?`, hoy ${PX.nvda.chg>0?"+":""}${fmt2(PX.nvda.chg)} %`:""} · ${hace(PX.t)}`:a[0]==="nvidia"&&STANDALONE?"Toca y pon cuántas acciones tienes":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
+    const L=a[0]==="nvidia"?nvLive():null;const sub=a[0]==="tarjeta"?"Toca para poner lo que debes hoy":L!=null?`${c.costeUsd?(()=>{const vu=c.acciones*PX.nvda.usd,d=vu-c.costeUsd,pc=d/c.costeUsd*100;return`Desde tu compra: ${d<0?"pierdes":"ganas"} $${fmt(Math.abs(d))} (${fmt(Math.abs(d*PX.usdchf))} CHF) · `})():"Toca para poner lo que pagaste · "}$${fmt2(PX.nvda.usd)}${PX.nvda.chg!=null?`, hoy ${PX.nvda.chg>0?"+":""}${fmt2(PX.nvda.chg)} %`:""} · ${hace(PX.t)}`:a[0]==="nvidia"&&STANDALONE?"Toca y pon cuántas acciones tienes":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
     return`<button class="acc" data-acc="${a[0]}"><span class="dot" style="background:${a[2]}"></span><span class="what"><b>${a[1]}</b><i>${esc(sub)}</i>${a[0]==="nvidia"&&c&&c.acciones?`<span class="bar" style="display:block"><i style="width:${Math.min(100,c.acciones/(CFG.nvMeta||100)*100)}%;background:#76b900"></i></span><i>${fmt2(c.acciones)} de ${CFG.nvMeta||100} acciones</i>`:""}</span><span style="text-align:right"><span class="v${v<0?" neg":""}" style="display:block">${v==null?"—":(v<0?"−":"")+fmt(Math.abs(v))}</span>${a[0]==="nvidia"&&L!=null&&c.costeUsd?(()=>{const pc=(c.acciones*PX.nvda.usd/c.costeUsd-1)*100;return`<span class="v ${pc<0?"neg":"done"}" style="font-size:18px">${pc<0?"▼ −":"▲ +"}${fmt2(Math.abs(Math.round(pc*100)/100))} %</span>`})():""}</span></button>`}).join("");
   const sd=Math.max(0,saldo());
   const base=estado.ajuste?estado.ajuste.saldo+estado.ajuste.pagado:CFG.deuda0;
@@ -416,6 +418,8 @@ function renderCuentas(){
 $("accs").onclick=e=>{const b=e.target.closest("[data-acc]");if(!b||!ready())return;const k=b.dataset.acc;
   if(k==="tarjeta"){ask("Tarjeta de crédito","Lo que debes hoy según el extracto o la app de la tarjeta, en CHF (sin signo menos).",String(Math.round(Math.max(0,saldo())*100)/100),v=>{estado.ajuste={saldo:Math.abs(v),pagado:pagado(),fecha:ymd(new Date()),ts:Date.now()};putEstado();render();toast("Deuda de la tarjeta actualizada")});return}
   const a=ACCS.find(x=>x[0]===k),c=cuenta(k);
+  if(k==="nvidia"&&STANDALONE&&c&&c.acciones&&!c.costeUsd){ask("¿Cuánto te costaron en total?","En dólares, lo que pagaste por todas tus acciones (en Revolut: Total cost).","",u=>{
+    estado.cuentas=Object.assign({},estado.cuentas,{nvidia:Object.assign({},cuenta("nvidia"),{costeUsd:Math.round(u*100)/100})});putEstado();render();toast("Guardado")});return}
   if(k==="nvidia"&&STANDALONE){ask("Acciones de Nvidia","Cuántas acciones tienes (míralo en Revolut, por ejemplo 15.89). El valor se actualiza solo con el precio del mercado.",c&&c.acciones?String(c.acciones):"",v=>{
     const c2=Object.assign({},c||{saldo:0,fecha:ymd(new Date())},{acciones:v});estado.cuentas=Object.assign({},estado.cuentas,{nvidia:c2});putEstado();render();loadPx();
     ask("¿Cuánto te costaron en total?","En dólares, lo que pagaste por todas tus acciones (en Revolut: Total cost). Sirve para ver cuánto ganas o pierdes.",c2.costeUsd?String(c2.costeUsd):"",u=>{
