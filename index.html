@@ -26,6 +26,7 @@
 --track:light-dark(#c9e4ed,#123d4f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 92px)}
@@ -109,7 +110,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;display:flex;gap:12px;align-items:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;width:max-content;max-width:92vw}
 .toast.on{opacity:1;pointer-events:auto}
 .toast button{background:transparent;border:0;color:var(--pink);font:700 14px Inter,sans-serif;min-height:32px;white-space:nowrap}
-.dlg{position:fixed;inset:0;background:rgba(6,34,46,.5);display:none;align-items:flex-start;justify-content:center;z-index:20}
+.lock{position:fixed;inset:0;background:var(--bg);z-index:35;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);gap:14px}
+.lock.on{display:flex}
+.lock .dots{display:flex;gap:14px;margin:8px 0 6px}.lock .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink)}.lock .dots i.f{background:var(--ink)}
+.lock .pad{width:100%;max-width:320px}.lock.bad .dots{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.lock .lnk{background:none;border:0;color:var(--mute);font:500 14px Inter,sans-serif;min-height:44px;text-decoration:underline}
+.dlg{position:fixed;inset:0;background:rgba(6,34,46,.5);display:none;align-items:flex-start;justify-content:center;z-index:40}
 .dlg.on{display:flex}
 .dlg>.card{width:100%;max-width:520px;border-radius:0 0 22px 22px;padding:calc(env(safe-area-inset-top) + 18px) 16px 18px;max-height:92vh;overflow-y:auto}
 #idlg>.card{border-radius:0 0 22px 22px}
@@ -161,7 +167,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 15</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 16</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -186,7 +192,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 15</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 16</p>
   </section>
 </div>
 
@@ -197,6 +203,14 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
   <button data-tab="tareas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Tareas</button>
 </div></nav>
 
+<div class="lock" id="lock" aria-modal="true" role="dialog">
+  <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+  <h1 style="margin:0;font-size:26px">Mis finanzas</h1><p class="sub" id="lmsg">Escribe tu código</p>
+  <div class="dots" id="ldots"></div>
+  <div class="pad" id="lpad"></div>
+  <button class="btn pink" id="lbio" hidden>Usar Face ID</button>
+  <button class="lnk" id="lforgot">¿Has olvidado el código?</button>
+</div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo" hidden>Deshacer</button></div>
 <div class="dlg" id="dlg"><div class="card">
   <b id="dt"></b><p class="sub" id="ds"></p>
@@ -297,11 +311,12 @@ function toast(msg,undo){$("tmsg").textContent=msg;undoFn=undo||null;$("tundo").
 $("tundo").onclick=()=>{if(undoFn)undoFn();$("toast").classList.remove("on")};
 let dlgFn=null;
 let dlgEmpty=false;
-function ask(title,sub,val,fn,allowEmpty){dlgEmpty=!!allowEmpty;$("dt").textContent=title;$("ds").textContent=sub;$("dv").value=val;dlgFn=fn;$("dlg").classList.add("on");setTimeout(()=>$("dv").focus(),50)}
+let dlgRaw=false;
+function ask(title,sub,val,fn,allowEmpty,raw){dlgEmpty=!!allowEmpty;dlgRaw=!!raw;$("dv").inputMode=raw==="text"?"text":(raw?"numeric":"decimal");$("dt").textContent=title;$("ds").textContent=sub;$("dv").value=val;dlgFn=fn;$("dlg").classList.add("on");setTimeout(()=>$("dv").focus(),50)}
 const num=s=>{s=String(s).trim().replace(/[’'\s]|CHF/g,"");if(/^-?\d+,\d+$/.test(s))s=s.replace(",",".");if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)};
 $("dno").onclick=()=>$("dlg").classList.remove("on");
 $("dv").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("dok").click()}});
-$("dok").onclick=()=>{if(dlgEmpty&&!$("dv").value.trim()){$("dlg").classList.remove("on");dlgFn&&dlgFn(null);return}const v=num($("dv").value);if(isNaN(v)){$("dv").focus();return}$("dlg").classList.remove("on");dlgFn&&dlgFn(v)};
+$("dok").onclick=()=>{if(dlgEmpty&&!$("dv").value.trim()){$("dlg").classList.remove("on");dlgFn&&dlgFn(null);return}if(dlgRaw){const t=$("dv").value.trim();$("dlg").classList.remove("on");dlgFn&&dlgFn(t);return}const v=num($("dv").value);if(isNaN(v)){$("dv").focus();return}$("dlg").classList.remove("on");dlgFn&&dlgFn(v)};
 for(const id of ["dlg","idlg"])$(id).addEventListener("click",e=>{if(e.target.id===id)$(id).classList.remove("on")});
 
 /* ---------- Apuntar ---------- */
@@ -419,7 +434,10 @@ function renderCuentas(){
   if(STANDALONE||mode==="local")$("backup").innerHTML=`<h2>Copia de seguridad</h2><div class="card"><p class="sub">Tus datos viven solo en este móvil. Guarda una copia de vez en cuando (en iCloud o Drive).</p>
     <div class="btns"><button class="btn" id="bk">Guardar copia</button><label class="btn ghost filebtn">Restaurar<input type="file" id="rs" accept=".json,application/json"></label></div></div>
     <h2>Actualizar mis cifras</h2><div class="card"><p class="sub">Cuando Claude te pase un código nuevo, pégalo aquí. Tus gastos no se tocan.</p>
-    <div class="fix"><input id="cfgin" placeholder="Pega el código" autocomplete="off"><button class="btn" id="cfgok">Aplicar</button></div></div>`;
+    <div class="fix"><input id="cfgin" placeholder="Pega el código" autocomplete="off"><button class="btn" id="cfgok">Aplicar</button></div></div>
+    <h2>Seguridad</h2><div class="card">${LOCKD()?`<p class="sub">La app pide tu código al abrirla y tras 1 minuto fuera.${LOCKD().cred?" Face ID activado.":""}</p>
+      <div class="btns">${!LOCKD().cred&&window.PublicKeyCredential?`<button class="btn" id="bioon">Activar Face ID</button>`:""}<button class="btn ghost" id="pinoff">Quitar código</button></div>`
+      :`<p class="sub">Pon un código para que nadie que coja tu móvil vea tus cuentas.</p><div class="btns"><button class="btn pink" id="pinon">Poner código</button></div>`}</div>`;
 }
 $("accs").onclick=e=>{const b=e.target.closest("[data-acc]");if(!b||!ready())return;const k=b.dataset.acc;
   if(k==="tarjeta"){ask("Tarjeta de crédito","Lo que debes hoy según el extracto o la app de la tarjeta, en CHF (sin signo menos).",String(Math.round(Math.max(0,saldo())*100)/100),v=>{estado.ajuste={saldo:Math.abs(v),pagado:pagado(),fecha:ymd(new Date()),ts:Date.now()};putEstado();render();toast("Deuda de la tarjeta actualizada")});return}
@@ -572,6 +590,38 @@ function goLocal(){if(mode!=="cargando")return;mode="local";const keep=pending;p
 function loadPx(){if(!STANDALONE)return;fetch("prices.json?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.nvda&&j.usdchf){PX=j;try{localStorage.setItem("fin27px",JSON.stringify(j))}catch(e){}render()}}).catch(()=>{})}
 if(STANDALONE&&"serviceWorker"in navigator){let reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!reloaded){reloaded=true;location.reload()}});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
+/* ---------- lock ---------- */
+function LOCKD(){try{return JSON.parse(localStorage.getItem("fin27pin")||"null")}catch(e){return null}}
+const hx=async t=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))).map(b=>b.toString(16).padStart(2,"0")).join("");
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u))), b64d=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+let pinBuf="", fails=0, waitUntil=0, hiddenAt=0;
+$("lpad").innerHTML=["1","2","3","4","5","6","7","8","9","","0","⌫"].map(k=>k?`<button data-k="${k}" aria-label="${k==="⌫"?"Borrar":k}">${k}</button>`:"<span></span>").join("");
+function dots(){const L=LOCKD();$("ldots").innerHTML=Array.from({length:L?L.len:4},(_,i)=>`<i class="${i<pinBuf.length?"f":""}"></i>`).join("")}
+function unlock(){$("lock").classList.remove("on");pinBuf=""}
+function showLock(){const L=LOCKD();if(!STANDALONE||!L)return;pinBuf="";dots();$("lmsg").textContent="Escribe tu código";$("lbio").hidden=!(L.cred&&window.PublicKeyCredential);$("lock").classList.add("on")}
+async function bio(){const L=LOCKD();if(!L||!L.cred)return;try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:"public-key",id:b64d(L.cred)}],userVerification:"required",timeout:60000}});unlock()}catch(e){$("lmsg").textContent="No se pudo con Face ID. Usa tu código."}}
+$("lbio").onclick=bio;
+$("lpad").onclick=async e=>{const k=e.target.closest("button")?.dataset.k;if(!k)return;const L=LOCKD();if(!L)return unlock();
+  if(Date.now()<waitUntil){$("lmsg").textContent="Espera unos segundos…";return}
+  if(k==="⌫"){pinBuf=pinBuf.slice(0,-1);dots();return}
+  if(pinBuf.length>=L.len)return;pinBuf+=k;dots();
+  if(pinBuf.length===L.len){if(await hx(L.salt+pinBuf)===L.hash){fails=0;unlock()}else{fails++;pinBuf="";$("lock").classList.add("bad");setTimeout(()=>{$("lock").classList.remove("bad");dots()},400);
+    if(fails>=5){waitUntil=Date.now()+30000;fails=0;$("lmsg").textContent="Demasiados intentos. Espera 30 segundos."}else $("lmsg").textContent="Código incorrecto"}}};
+$("lforgot").onclick=()=>ask("Código de recuperación","Escribe el código de 8 letras que guardaste al crear tu código. Tus datos no se borran.","",async t=>{const L=LOCKD();if(!L)return unlock();
+  if(t&&await hx(L.salt+"R"+t.toUpperCase().replace(/[^A-Z0-9]/g,""))===L.rhash){localStorage.removeItem("fin27pin");unlock();render();toast("Código quitado. Pon uno nuevo en Cuentas.")}else $("lmsg").textContent="Ese código de recuperación no vale"},false,"text");
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>60000)showLock()});
+$("backup").addEventListener("click",e=>{const id=e.target.id;
+  if(id==="pinon")ask("Elige tu código","De 4 a 6 números. Lo pedirá la app al abrirla.","",p1=>{p1=String(p1).replace(/\D/g,"");if(p1.length<4||p1.length>6){toast("Tienen que ser de 4 a 6 números");return}
+    ask("Repite el código","Para asegurarnos de que lo has escrito bien.","",async p2=>{if(String(p2).replace(/\D/g,"")!==p1){toast("No coinciden. Vuelve a intentarlo.");return}
+      const salt=b64e(rnd(16)),A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",rc=Array.from(rnd(8),b=>A[b%A.length]).join("");
+      localStorage.setItem("fin27pin",JSON.stringify({len:p1.length,salt,hash:await hx(salt+p1),rhash:await hx(salt+"R"+rc)}));render();
+      ask("Guarda este código de recuperación","Si olvidas tu código, con esto entras sin perder nada. Haz una captura o apúntalo en Notas.",rc.slice(0,4)+"-"+rc.slice(4),()=>toast("Código activado"),false,"text")},false,"pin")},false,"pin");
+  if(id==="pinoff"){localStorage.removeItem("fin27pin");render();toast("Código quitado")}
+  if(id==="bioon"){(async()=>{try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"Mis finanzas"},user:{id:rnd(16),name:"mis-finanzas",displayName:"Mis finanzas"},
+      pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000}});
+      const L=LOCKD();L.cred=b64e(c.rawId);localStorage.setItem("fin27pin",JSON.stringify(L));render();toast("Face ID activado")}catch(err){toast("No se pudo activar Face ID")}})()}
+});
 async function syncPlan(){if(!STANDALONE||NOCFG||!(window.crypto&&crypto.subtle))return;
   try{const r=await fetch("plan.enc?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const enc=await r.json();
     const te=new TextEncoder(),b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
@@ -584,6 +634,7 @@ if(!STANDALONE)$("updrow").hidden=true;
 $("updbtn").onclick=async()=>{toast("Actualizando…");try{if(window.caches){for(const k of await caches.keys())await caches.delete(k)}
   if(navigator.serviceWorker){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}}catch(e){}
   location.replace(location.pathname+"?v="+Date.now())};
+showLock();
 if(STANDALONE){goLocal();loadPx();syncPlan();setInterval(loadPx,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadPx()});if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 else{
 (async()=>{
