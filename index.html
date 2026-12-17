@@ -45,6 +45,7 @@ h2{font-size:20px;margin:26px 0 10px;font-weight:700}
 .daybtn{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
 .paywith{align-items:center;flex-wrap:wrap}.paywith .seg.on{background:var(--pink);border-color:var(--pink);color:#fff}
 .seg{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:6px 14px;font:500 14px Inter,sans-serif;min-height:36px}
+.paywith .seg{padding:6px 10px}.paywith #paylbl{font-size:13px}
 .seg.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pad button{min-height:54px;border-radius:14px;background:var(--card);color:var(--ink);font:600 24px "Space Grotesk",sans-serif;border:1px solid var(--line)}
@@ -145,7 +146,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <h1 id="ttl">Apuntar gasto</h1>
     <div class="amt"><span class="num" id="amt">0</span><small>CHF</small></div>
     <div class="daybtn"><button class="seg on" data-day="0">Hoy</button><button class="seg" data-day="1">Ayer</button></div>
-    <div class="daybtn paywith" id="pay"><span class="sub" id="paylbl">Pagado con</span><button class="seg" data-pay="ubs">UBS</button><button class="seg" data-pay="revolut">Revolut</button><button class="seg" data-pay="tarjeta">Tarjeta</button></div>
+    <div class="daybtn paywith" id="pay"><span class="sub" id="paylbl">Con</span><button class="seg" data-pay="ubs">UBS</button><button class="seg" data-pay="revolut">Revolut</button><button class="seg" data-pay="tarjeta">Tarjeta</button><button class="seg" data-pay="efectivo">Cash</button></div>
     <div class="pad" id="pad"></div>
     <p class="hint" id="hint">Escribe el importe y toca la categoría</p>
     <div class="cats" id="cats"></div>
@@ -167,7 +168,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 17</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 18</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -192,7 +193,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 17</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 18</p>
   </section>
 </div>
 
@@ -229,7 +230,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
 {
 const BUILTIN_CFG=/*CFG*/null;
 const CATS=[["super","Súper",380],["fuera","Comer fuera",150],["transp","Transporte",100],["ocio","Ocio",100],["compras","Compras",120],["otros","Otros",50]];
-const ACCS=[["ubs","UBS","#e60000"],["revolut","Revolut","#5b6cff"],["nvidia","Nvidia (en Revolut)","#76b900"],["tarjeta","Tarjeta de crédito","#ff2e7e"]];
+const ACCS=[["ubs","UBS","#e60000"],["revolut","Revolut","#5b6cff"],["efectivo","Efectivo (cash)","#d9a400"],["nvidia","Nvidia (en Revolut)","#76b900"],["tarjeta","Tarjeta de crédito","#ff2e7e"]];
 const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const pad2=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
@@ -262,10 +263,12 @@ const cycName=m=>{if(COBRO<=1)return mName(m);const[,a]=m.split("-").map(Number)
 const MIN=nowCyc()<CFG.inicio?nowCyc():CFG.inicio, MAX=CFG.fin;
 const clampM=m=>m<MIN?MIN:m>MAX?MAX:m;
 const inR=(m,a,b)=>(!a||m>=a)&&(!b||m<=b);
+function ing(m){return CFG.ingreso+((CFG.bonus||{})[m]||0)}
 function fijos(m){return CFG.fijos.filter(f=>inR(m,f[2],f[3])).map(f=>[f[0],f[1]])}
 function cardPlan(m){return CFG.tarjeta[m]||0}
 function tasks(m){
   const t=[], cp=cardPlan(m);
+  if(m>=CFG.inicio)for(const f of fijos(m))t.push({k:"f:"+f[0],t:f[0],i:"Gasto fijo · un toque y listo",v:f[1],fijo:1});
   if(cp!==0)t.push({k:"tarjeta",t:"Pagar la tarjeta",i:cp<0?"Último pago: lo que quede":"Más que el mínimo",v:cp<0?Math.max(0,saldo()):cp});
   for(const p of CFG.pagos)if(inR(m,p.desde,p.hasta))t.push({k:p.k,t:p.t,i:p.i,v:p.v});
   t.push({k:"importar",t:"Importar los extractos del mes",i:"UBS, Revolut y tarjeta, en Cuentas",v:null});
@@ -327,7 +330,7 @@ function renderCats(){$("cats").innerHTML=modo==="gasto"?CATS.map(c=>`<button cl
 renderCats();
 $("modo").onclick=e=>{const b=e.target.closest("[data-modo]");if(!b)return;modo=b.dataset.modo;
   document.querySelectorAll("[data-modo]").forEach(x=>x.classList.toggle("on",x===b));
-  $("ttl").textContent=modo==="gasto"?"Apuntar gasto":"Apuntar ingreso";$("paylbl").textContent=modo==="gasto"?"Pagado con":"Entra en";
+  $("ttl").textContent=modo==="gasto"?"Apuntar gasto":"Apuntar ingreso";$("paylbl").textContent=modo==="gasto"?"Con":"En";
   document.querySelector('[data-pay="tarjeta"]').hidden=modo!=="gasto";
   if(modo==="ingreso"&&payWith==="tarjeta"){payWith="ubs";renderPay()}
   $("note").placeholder=modo==="gasto"?"Nota (opcional): Migros, cena…":"Nota (opcional): factura, cliente…";
@@ -338,7 +341,7 @@ $("pad").onclick=e=>{const k=e.target.closest("button")?.dataset.k;if(!k)return;
   else{if(cur.includes(".")&&cur.split(".")[1].length>=2)return;if(cur.replace(".","").length>=6)return;cur=cur==="0"?k:cur+k}
   renderAmt()};
 function renderAmt(){$("amt").textContent=cur.replace(".",",");const ok=parseFloat(cur)>0;for(const b of document.querySelectorAll(".cat:not(.nvbuy)"))b.disabled=!ok;const w=modo==="gasto"?"la categoría":"de dónde viene";$("hint").textContent=ok?"Ahora toca "+w:"Escribe el importe y toca "+w}
-const PAYN={ubs:"UBS",revolut:"Revolut",tarjeta:"Tarjeta"};
+const PAYN={ubs:"UBS",revolut:"Revolut",tarjeta:"Tarjeta",efectivo:"Cash"};
 let payWith="ubs";try{const pw=localStorage.getItem("fin27pay");if(PAYN[pw])payWith=pw}catch(e){}
 function renderPay(){document.querySelectorAll("[data-pay]").forEach(x=>x.classList.toggle("on",x.dataset.pay===payWith))}
 $("pay").onclick=e=>{const b=e.target.closest("[data-pay]");if(!b)return;payWith=b.dataset.pay;try{localStorage.setItem("fin27pay",payWith)}catch(e){}renderPay()};
@@ -398,11 +401,11 @@ function renderMes(){
     if(custom)return`<div class="row"><div class="rl"><span>${c[1]}</span><span class="num">${fmt(sp)}</span></div></div>`;
     return`<div class="row"><div class="rl"><span>${c[1]}</span><span class="num">${fmt(sp)} / ${fmt(c[2])}</span></div><div class="bar"><i class="${sp>c[2]?"over":""}" style="width:${Math.min(100,sp/c[2]*100)}%"></i></div></div>`}).join("");
   const fj=fijos(m).reduce((a,f)=>a+f[1],0);
-  const tk=tasks(m).filter(t=>t.v);
+  const tk=tasks(m).filter(t=>t.v&&!t.fijo);
   const real=Math.max(s,B||0);
-  const sobra=CFG.ingreso+extra(m)-fj-tk.reduce((a,t)=>a+t.v,0)-real;
+  const sobra=ing(m)+extra(m)-fj-tk.reduce((a,t)=>a+t.v,0)-real;
   const XI=extra(m);
-  $("sumtbl").innerHTML=`<tr><td>Sueldo neto</td><td>${fmt(CFG.ingreso)}</td></tr>${XI?`<tr><td>Ingresos extra</td><td>+${fmt(XI)}</td></tr>`:""}
+  $("sumtbl").innerHTML=`<tr><td>Sueldo neto${ing(m)>CFG.ingreso?" + bonus":""}</td><td>${fmt(ing(m))}</td></tr>${XI?`<tr><td>Ingresos extra</td><td>+${fmt(XI)}</td></tr>`:""}
     <tr><td>Fijos (alquiler, moto, seguro…)</td><td>−${fmt(fj)}</td></tr>
     ${tk.map(t=>`<tr><td>${esc(t.t)}</td><td>−${fmt(t.v)}</td></tr>`).join("")}
     <tr><td>Día a día ${s>B?"(real)":"(presupuesto)"}</td><td>−${fmt(real)}</td></tr>
@@ -420,7 +423,7 @@ function nvLive(){const h=nvH();if(!h.acciones||!PX||!PX.nvda||!PX.usdchf)return
 function hace(iso){const m=Math.round((Date.now()-Date.parse(iso))/6e4);if(!(m>=0))return"";if(m<60)return"hace "+m+" min";const h=Math.round(m/60);if(h<48)return"hace "+h+" h";return"hace "+Math.round(h/24)+" días"}
 function paydays(from){const out=[];if(!CFG.ingreso)return out;const f=new Date(from),now=Date.now();let y=f.getFullYear(),mo=f.getMonth();
   for(let i=0;i<60;i++){const d=new Date(y,mo,COBRO);if(d.getTime()>now)break;if(d.getTime()>from)out.push(y+"-"+pad2(mo+1));mo++;if(mo>11){mo=0;y++}}return out}
-function cobrosUBS(from){return paydays(from).reduce((a,m)=>a+CFG.ingreso-fijos(m).reduce((x,f)=>x+f[1],0),0)}
+function cobrosUBS(from){return paydays(from).reduce((a,m)=>a+ing(m),0)}
 function pagosUBS(from){let t=0;const T=estado.checksT||{};for(const m in estado.checks){const ch=estado.checks[m]||{};for(const k in ch){if(k!=="descubierto"&&typeof ch[k]==="number"&&(T[m+"|"+k]||0)>from)t+=ch[k]}}return t}
 function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());if(k==="nvidia"){const L=nvLive();if(L!=null)return L}const c=cuenta(k);if(!c)return null;
   if(k==="ubs"){const f=since(c);return c.saldo-usado("ubs",f)+cobrosUBS(f)-pagosUBS(f)}
@@ -570,14 +573,19 @@ function renderTareas(){
   const tk=tasks(m), ch=estado.checks[m]||{};
   const done=tk.filter(t=>ch[t.k]!=null).length;
   $("tprog").textContent=`${done} de ${tk.length} hechas`;
-  $("tasks").innerHTML=tk.map(t=>{const d=ch[t.k]!=null;const v=typeof ch[t.k]==="number"?ch[t.k]:t.v;
+  const pend=tk.filter(t=>t.fijo&&ch[t.k]==null);
+  $("tasks").innerHTML=(pend.length>1?`<button class="btn" id="allfijos" style="margin-bottom:10px">Aceptar los ${pend.length} fijos (${fmt(pend.reduce((a,t)=>a+t.v,0))})</button>`:"")+tk.map(t=>{const d=ch[t.k]!=null;const v=typeof ch[t.k]==="number"?ch[t.k]:t.v;
     return`<button class="task${d?" done":""}" data-k="${esc(t.k)}"><span class="box">✓</span><span class="t">${esc(t.t)}<i>${esc(t.i||"")}</i></span>${v!=null?`<span class="v">${fmt(v)}</span>`:""}</button>`}).join("");
 }
-$("tasks").onclick=e=>{const b=e.target.closest(".task");if(!b||!ready())return;
+$("tasks").onclick=e=>{if(e.target.id==="allfijos"&&ready()){const m=viewM,ch=Object.assign({},estado.checks[m]||{}),T=Object.assign({},estado.checksT||{});
+    for(const t of tasks(m))if(t.fijo&&ch[t.k]==null){ch[t.k]=t.v;T[m+"|"+t.k]=Date.now()}
+    estado.checks=Object.assign({},estado.checks,{[m]:ch});estado.checksT=T;putEstado();render();toast("Fijos apuntados como pagados");return}
+  const b=e.target.closest(".task");if(!b||!ready())return;
   const m=viewM,k=b.dataset.k,t=tasks(m).find(x=>x.k===k);
   const ch=Object.assign({},estado.checks[m]||{});
   const commit=val=>{if(val===undefined)delete ch[k];else ch[k]=val;estado.checks=Object.assign({},estado.checks,{[m]:ch});const T=Object.assign({},estado.checksT||{});if(val===undefined)delete T[m+"|"+k];else T[m+"|"+k]=Date.now();estado.checksT=T;putEstado();render()};
   if(ch[k]!=null){commit(undefined);return}
+  if(t.fijo){commit(t.v);toast(t.t+" pagado ("+fmt(t.v)+"). Toca otra vez para deshacer.");return}
   if(t.v!=null)ask(t.t,"¿Cuánto has pagado? Cambia el número si no fue exacto.",String(Math.round(t.v)),v=>{commit(v);if(k==="tarjeta")toast("Pago apuntado. La deuda ya ha bajado.")});
   else{commit(true);if(k==="importar"){tab="cuentas";showTab()}}
 };
