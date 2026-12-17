@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 26</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 27</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 26</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 27</p>
   </section>
 </div>
 
@@ -424,7 +424,7 @@ function renderMes(){
   const real=Math.max(s,B||0);
   const sobra=ing(m)+extra(m)-fj-tk.reduce((a,t)=>a+t.v,0)-real;
   const XI=extra(m);
-  $("sumtbl").innerHTML=`<tr><td>Sueldo neto${ing(m)>CFG.ingreso?" + bonus":""}</td><td>${fmt(ing(m))}</td></tr>${XI?`<tr><td>Ingresos extra</td><td>+${fmt(XI)}</td></tr>`:""}
+  $("sumtbl").innerHTML=`<tr><td>Sueldo neto${ing(m)>CFG.ingreso?" + horas extra":""}</td><td>${fmt(ing(m))}</td></tr>${XI?`<tr><td>Ingresos extra</td><td>+${fmt(XI)}</td></tr>`:""}
     <tr><td>Fijos (alquiler, moto, seguro…)</td><td>−${fmt(fj)}</td></tr>
     ${tk.map(t=>`<tr><td>${esc(t.t)}</td><td>−${fmt(t.v)}</td></tr>`).join("")}
     <tr><td>Día a día ${s>B?"(real)":"(presupuesto)"}</td><td>−${fmt(real)}</td></tr>
