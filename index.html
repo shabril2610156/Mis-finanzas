@@ -164,6 +164,7 @@ button{-webkit-user-select:none;user-select:none}
     <div class="mnav"><button data-mv="-1" aria-label="Mes anterior">‹</button><b id="mname"></b><button data-mv="1" aria-label="Mes siguiente">›</button></div>
     <div class="card hero" id="hero"></div>
     <div class="card" id="porcta" hidden></div>
+    <div class="card" id="lunes"></div>
     <h2>Por categoría</h2>
     <div class="card" id="catbars"></div>
     <div id="plansec"><h2>El mes entero</h2>
@@ -174,7 +175,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 27</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 28</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +200,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 27</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 28</p>
   </section>
 </div>
 
@@ -384,6 +385,16 @@ const PCTAS=[["ubs","UBS"],["revolut","Revolut"],["efectivo","Cash"],["tarjeta",
 function renderLibre(){const el=$("paylibre");if(!el)return;if(modo!=="gasto"){el.textContent="";return}
   el.innerHTML="Puedes gastar: "+PCTAS.map(([k,n])=>{const v=libre(k);return v==null?"":`${n} <b>${fmt(Math.max(0,v))}</b>`}).filter(Boolean).join(" · ")}
 function catLim(m,k){const o=estado.catMax&&estado.catMax[m];if(o&&typeof o[k]==="number")return o[k];const c=CATS.find(x=>x[0]===k);const B=budget(m);if(B==null||B===VARS)return c[2];return Math.round(c[2]*(B+extra(m))/VARS)}
+const HORA=()=>CFG.horaNeta||32.3, HLUN=8.4;
+function lunesDe(mes){return(estado.viernes||[]).filter(d=>d.slice(0,7)===mes)}
+function lunCal(m){return m===nowCyc()?ymd(new Date()).slice(0,7):addM(m,1)}
+function renderLunes(m0){const el=$("lunes");if(!el)return;const m=lunCal(m0),prev=addM(m0,-1),tr=lunesDe(m),co=lunesDe(prev);
+  const eur=n=>fmt(Math.round(n*HLUN*HORA()));const mn=k=>MESES[+k.slice(5,7)-1];
+  el.innerHTML=`<p class="sub" style="margin-bottom:6px">Horas extra (viernes trabajados)</p>
+  <div class="rl" style="align-items:center"><span>Viernes de ${mn(m)}: <b>${tr.length}</b> · ${fmt2(tr.length*HLUN)} h</span><b style="font-size:20px;color:#0f9d76">~${eur(tr.length)}</b></div>
+  <p class="sub" style="margin:2px 0 10px">Se cobran con el sueldo del 19 de ${MESES[+addM(m,1).slice(5,7)-1]}${CFG.horaNeta?"":" (estimado a 32,3 CHF/h)"}.</p>
+  ${co.length?`<p class="sub" style="margin:0 0 10px">En este ciclo deberían entrar ~${eur(co.length)} por ${co.length} viernes de ${mn(prev)}. Cuando lleguen, apúntalos en Ingreso.</p>`:""}
+  <div class="fix"><button class="btn" id="lunadd" style="flex:1">+ Viernes trabajado</button>${tr.length?`<button class="btn ghost" id="lundel">Quitar</button>`:""}</div>`}
 function renderRecent(){renderLibre();
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
   $("recent").innerHTML=r.length?r.map(g=>{const inc=g.tipo==="ingreso";const c=g.tipo==="inversion"?["","Compra Nvidia"]:inc?(SRCS.find(x=>x[0]===g.cat)||["","Ingreso"]):(CATS.find(x=>x[0]===g.cat)||["","Otros"]);const[,mo,da]=String(g.fecha).split("-");
@@ -399,7 +410,7 @@ function budget(m){const d=estado.disp&&estado.disp[m];if(typeof d==="number")re
 function renderMes(){
   const m=viewM;$("mname").textContent=cycName(m);
   const B=budget(m), custom=B!==VARS, s=spent(m), isNow=m===nowCyc();
-  $("plansec").hidden=m<CFG.inicio;
+  $("plansec").hidden=m<CFG.inicio;renderLunes(m);
   if(isNow){$("porcta").hidden=false;$("porcta").innerHTML=`<p class="sub" style="margin-bottom:6px">Este ciclo, por tarjeta</p><table class="tbl" style="width:100%">${PCTAS.map(([k,n])=>{const g=gastoCta(m,k),l=libre(k);return`<tr><td>${n}</td><td style="text-align:right">gastado ${fmt(g)}</td><td style="text-align:right"><b>${l==null?"—":"puedes "+fmt(Math.max(0,l))}</b></td></tr>`}).join("")}</table><p class="sub" style="margin-top:6px">UBS: lo que queda después de los pagos pendientes de Tareas. Tarjeta de crédito: 0 mientras la estás pagando.</p>`}else $("porcta").hidden=true;
   if(B==null){
     $("hero").className="card hero";
@@ -617,6 +628,11 @@ $("tasks").onclick=e=>{if(e.target.id==="allfijos"&&ready()){const m=viewM,ch=Ob
 
 $("catbars").addEventListener("click",e=>{const r=e.target.closest("[data-cat]");if(!r||!ready())return;const k=r.dataset.cat,m=viewM,c=CATS.find(x=>x[0]===k);
   ask("Máximo para "+c[1],"Cuánto quieres gastar como mucho en este ciclo.",String(catLim(m,k)),v=>{const cm=Object.assign({},estado.catMax||{});cm[m]=Object.assign({},cm[m]||{},{[k]:v});estado.catMax=cm;putEstado();render();toast("Máximo de "+c[1]+": "+fmt(v))})});
+$("lunes").addEventListener("click",e=>{if(!ready())return;
+  if(e.target.id==="lunadd"){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+2)%7));const k=ymd(d);const L=(estado.viernes||[]).slice();
+    if(L.includes(k)){toast("El viernes "+k.slice(8)+"."+k.slice(5,7)+" ya está apuntado");return}
+    L.push(k);L.sort();estado.viernes=L;putEstado();render();toast("Viernes "+k.slice(8)+"."+k.slice(5,7)+" apuntado: +8,4 h",()=>{estado.viernes=(estado.viernes||[]).filter(x=>x!==k);putEstado();render()})}
+  if(e.target.id==="lundel"){const tr=lunesDe(lunCal(viewM));if(!tr.length)return;const k=tr[tr.length-1];estado.viernes=(estado.viernes||[]).filter(x=>x!==k);putEstado();render();toast("Quitado el viernes "+k.slice(8)+"."+k.slice(5,7))}});
 /* ---------- nav ---------- */
 document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{viewM=clampM(addM(viewM,+b.dataset.mv));render()});
 function showTab(){document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===tab));
