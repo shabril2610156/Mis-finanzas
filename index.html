@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 22</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 23</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 22</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 23</p>
   </section>
 </div>
 
@@ -418,7 +418,7 @@ function renderMes(){
   }
   $("catbars").innerHTML=CATS.map(c=>{const sp=spent(m,c[0]);
     if(custom)return`<div class="row"><div class="rl" style="align-items:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CATCOL[c[0]]};margin-right:8px"></i>${c[1]}</span><span class="num" style="font-size:22px;color:${CATCOL[c[0]]}">${fmt(sp)}</span></div></div>`;
-    return`<div class="row"><div class="rl" style="align-items:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CATCOL[c[0]]};margin-right:8px"></i>${c[1]}</span><span class="num"><b style="font-size:22px;color:${CATCOL[c[0]]}">${fmt(sp)}</b> / ${fmt(c[2])}</span></div><div class="bar"><i class="${sp>c[2]?"over":""}" style="width:${Math.min(100,sp/c[2]*100)}%"></i></div></div>`}).join("");
+    return`<div class="row"><div class="rl" style="align-items:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CATCOL[c[0]]};margin-right:8px"></i>${c[1]}</span><span class="num"><b style="font-size:22px;color:${CATCOL[c[0]]}">${fmt(sp)}</b> / ${fmt(c[2])}</span></div><div class="bar"><i class="${sp>c[2]?"over":""}" style="width:${Math.min(100,sp/c[2]*100)}%"></i></div></div>`}).join("")+`<div class="row" style="border-top:2px solid var(--ink);margin-top:4px;padding-top:10px"><div class="rl" style="align-items:center"><b style="font-size:18px">Total gastado</b><span class="num" style="font-size:26px;font-weight:700;color:#e6007e">${fmt(spent(m))}${custom?"":` <span style="font-size:15px;color:var(--ink);font-weight:500">/ ${fmt(VARS)}</span>`}</span></div></div>`;
   const fj=fijos(m).reduce((a,f)=>a+f[1],0);
   const tk=tasks(m).filter(t=>t.v&&!t.fijo);
   const real=Math.max(s,B||0);
