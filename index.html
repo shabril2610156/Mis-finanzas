@@ -175,7 +175,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 30</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 31</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -200,7 +200,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 30</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 31</p>
   </section>
 </div>
 
@@ -397,6 +397,8 @@ function renderLunes(m0){const el=$("lunes");if(!el)return;const m=lunCal(m0),pr
   <p class="sub" style="margin:2px 0 10px">Se cobran con el sueldo del 19 de ${MESES[+addM(m,1).slice(5,7)-1]}${CFG.horaNeta?"":" (estimado a 32,3 CHF/h)"}.</p>
   ${co.length?`<p class="sub" style="margin:0 0 10px">En este ciclo deberían entrar ~${eur(co.length)} por ${co.length} viernes de ${mn(prev)}. Cuando lleguen, apúntalos en Ingreso.</p>`:""}
   <div class="fix"><button class="btn" id="lunadd" style="flex:1">+ Viernes trabajado</button>${tr.length?`<button class="btn ghost" id="lundel">Quitar</button>`:""}</div>`}
+const AUTO0=/^f:(Alquiler|Moto|Ordenador|Gimnasio)|^tarjeta$/;
+function isAuto(k){const a=estado.auto||{};return typeof a[k]==="boolean"?a[k]:AUTO0.test(k)}
 function renderRecent(){renderLibre();
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
   $("recent").innerHTML=r.length?r.map(g=>{const inc=g.tipo==="ingreso";const c=g.tipo==="inversion"?["","Compra Nvidia"]:inc?(SRCS.find(x=>x[0]===g.cat)||["","Ingreso"]):(CATS.find(x=>x[0]===g.cat)||["","Otros"]);const[,mo,da]=String(g.fecha).split("-");
@@ -438,9 +440,9 @@ function renderMes(){
   const sobra=ing(m)+extra(m)-fj-tk.reduce((a,t)=>a+t.v,0)-real;
   const XI=extra(m);
   $("sumtbl").innerHTML=`<tr><td>Sueldo neto${ing(m)>CFG.ingreso?" + horas extra":""}</td><td>${fmt(ing(m))}</td></tr>${XI?`<tr><td>Ingresos extra</td><td>+${fmt(XI)}</td></tr>`:""}
-    <tr><td colspan="2" style="font-size:13px;padding-top:6px"><span style="color:#3b6fe0">● Fijos de cada mes</span> &nbsp; <span style="color:#e8663d">● Facturas y pagos de este mes</span></td></tr>
-    ${fijos(m).map(f=>`<tr style="color:#3b6fe0"><td>● ${esc(f[0])}</td><td>−${fmt2(f[1])}</td></tr>`).join("")}
-    ${tk.map(t=>`<tr style="color:#e8663d"><td>● ${esc(t.t)}</td><td>−${fmt2(t.v)}</td></tr>`).join("")}
+    <tr><td colspan="2" style="font-size:13px;padding-top:6px"><span style="color:#0f9d76">● Automático (UBS)</span> &nbsp; <span style="color:#3b6fe0">● Fijos</span> &nbsp; <span style="color:#e8663d">● Facturas del mes</span><br><span class="sub" style="font-size:12px">Toca una fila para marcarla o quitarla como automática.</span></td></tr>
+    ${fijos(m).map(f=>`<tr data-auto="${esc("f:"+f[0])}" style="cursor:pointer;color:${isAuto("f:"+f[0])?"#0f9d76":"#3b6fe0"}"><td>● ${esc(f[0])}${isAuto("f:"+f[0])?" · auto":""}</td><td>−${fmt2(f[1])}</td></tr>`).join("")}
+    ${tk.map(t=>`<tr data-auto="${esc(t.k)}" style="cursor:pointer;color:${isAuto(t.k)?"#0f9d76":"#e8663d"}"><td>● ${esc(t.t)}${isAuto(t.k)?" · auto":""}</td><td>−${fmt2(t.v)}</td></tr>`).join("")}
     <tr><td>Día a día ${s>B?"(real)":"(presupuesto)"}</td><td>−${fmt(real)}</td></tr>
     <tr class="tot${sobra<0?" neg":""}"><td>${sobra>=0?"Margen que sobra":"Falta"}</td><td>${sobra<0?"−":""}${fmt(Math.abs(sobra))}</td></tr>`;
 }
@@ -636,6 +638,7 @@ $("lunes").addEventListener("click",e=>{if(!ready())return;
     if(L.includes(k)){toast("El viernes "+k.slice(8)+"."+k.slice(5,7)+" ya está apuntado");return}
     L.push(k);L.sort();estado.viernes=L;putEstado();render();toast("Viernes "+k.slice(8)+"."+k.slice(5,7)+" apuntado: +8,4 h",()=>{estado.viernes=(estado.viernes||[]).filter(x=>x!==k);putEstado();render()})}
   if(e.target.id==="lundel"){const tr=lunesDe(lunCal(viewM));if(!tr.length)return;const k=tr[tr.length-1];estado.viernes=(estado.viernes||[]).filter(x=>x!==k);putEstado();render();toast("Quitado el viernes "+k.slice(8)+"."+k.slice(5,7))}});
+$("sumtbl").addEventListener("click",e=>{const r=e.target.closest("[data-auto]");if(!r||!ready())return;const k=r.dataset.auto;const a=Object.assign({},estado.auto||{});a[k]=!isAuto(k);estado.auto=a;putEstado();render();toast(a[k]?"Marcado como automático":"Ya no es automático")});
 /* ---------- nav ---------- */
 document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{viewM=clampM(addM(viewM,+b.dataset.mv));render()});
 function showTab(){document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===tab));
