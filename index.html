@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 32</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 34</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 32</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 34</p>
   </section>
 </div>
 
@@ -276,11 +276,14 @@ const inR=(m,a,b)=>(!a||m>=a)&&(!b||m<=b);
 function ing(m){return CFG.ingreso+((CFG.bonus||{})[m]||0)}
 function fijos(m){return CFG.fijos.filter(f=>inR(m,f[2],f[3])).map(f=>[f[0],f[1]])}
 function cardPlan(m){return CFG.tarjeta[m]||0}
+function descub(m,def){const c=cuenta("ubs");if(!c||!c.fecha)return def;const st=m+"-"+pad2(COBRO);if(String(c.fecha)>=st)return def;
+  const f=since(c);const u=gastos.filter(g=>g.cuenta==="ubs"&&g.fuente==="manual"&&g.t>f&&g.fecha<st).reduce((a,g)=>a+(g.tipo==="ingreso"?-g.imp:g.imp),0);
+  return Math.max(0,Math.round((u-c.saldo)*100)/100)}
 function tasks(m){
   const t=[], cp=cardPlan(m);
   if(m>=CFG.inicio)for(const f of fijos(m))t.push({k:"f:"+f[0],t:f[0],i:"Gasto fijo · un toque y listo",v:f[1],fijo:1});
   if(cp!==0)t.push({k:"tarjeta",t:"Pagar la tarjeta",i:cp<0?"Último pago: lo que quede":"Más que el mínimo",v:cp<0?Math.max(0,saldo()):cp});
-  for(const p of CFG.pagos)if(inR(m,p.desde,p.hasta))t.push({k:p.k,t:p.t,i:p.i,v:p.v});
+  for(const p of CFG.pagos)if(inR(m,p.desde,p.hasta))t.push({k:p.k,t:p.t,i:p.i,v:p.k==="descubierto"?descub(m,p.v):p.v});
   if(m>=CFG.inicio&&!((CFG.bonus||{})[m])){const ed=(estado.extraDest||{})[m];const toCard=ed?ed==="tarjeta":saldo()>0;
     t.push({k:"extra",t:"Día 19: ¿cuánto cobraste de más?",i:(toCard?"La diferencia con 4.700 va entera a la tarjeta":"La diferencia con 4.700: 60 % fondo de emergencia / 40 % pilar 3a (50 % 3a / 50 % ETF cuando el fondo pase de 10.000)"),v:null})}
   t.push({k:"importar",t:"Importar los extractos del mes",i:"UBS, Revolut y tarjeta, en Cuentas",v:null});
@@ -293,7 +296,7 @@ const VARS=CATS.reduce((a,c)=>a+c[2],0);
 let gastos=[], estado={checks:{},ajuste:null,cuentas:{},reglas:{},disp:{}}, mode="cargando", estadoReady=false;
 let gcol=null, edoc=null, pending=[], writing=Promise.resolve();
 let cur="0", dayOff=0, viewM=clampM(nowCyc()), tab="apuntar";
-function pagado(){let s=0;const D=estado.extraDest||{};for(const m in estado.checks){const c=estado.checks[m]||{};if(typeof c.tarjeta==="number")s+=c.tarjeta;if(typeof c.extra==="number"&&D[m]==="tarjeta")s+=c.extra}return s}
+function pagado(){let s=0;const D=estado.extraDest||{};for(const m in estado.checks){const c=estado.checks[m]||{};if(typeof c.tarjeta==="number")s+=c.tarjeta;if(typeof c.extra==="number"&&D[m]==="tarjeta")s+=c.extra}for(const g of gastos)if(g.tipo==="pagotarjeta")s+=g.imp;return s}
 const since=c=>c?(c.ts||Date.parse(c.fecha+"T00:00:00")||0):0;
 const usado=(k,from)=>gastos.filter(g=>g.cuenta===k&&g.fuente==="manual"&&g.t>from).reduce((a,g)=>a+(g.tipo==="ingreso"?-g.imp:g.imp),0);
 function saldo(){const a=estado.ajuste;const p=pagado();return (a?a.saldo-(p-a.pagado):CFG.deuda0-p)+usado("tarjeta",a?since(a):0)}
@@ -301,7 +304,8 @@ function cuenta(k){const e=estado.cuentas&&estado.cuentas[k],c=CFG.cuentas&&CFG.
 const normEstado=x=>({checks:JSON.parse(JSON.stringify(x.checks||{})),ajuste:x.ajuste?Object.assign({},x.ajuste):null,cuentas:JSON.parse(JSON.stringify(x.cuentas||{})),reglas:Object.assign({},x.reglas||{}),disp:Object.assign({},x.disp||{}),checksT:Object.assign({},x.checksT||{})});
 
 /* ---------- storage ---------- */
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem("fin27")||"null");if(j){gastos=j.gastos||[];estado=normEstado(j.estado||{})}}catch(e){}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem("fin27")||"null");if(j){gastos=j.gastos||[];estado=normEstado(j.estado||{});migPT()}}catch(e){}}
+function migPT(){let ch=0;for(const g of gastos)if((g.tipo==="gasto"||!g.tipo)&&/tarjeta/i.test(g.nota||"")&&/deuda/i.test(g.nota||"")){g.tipo="pagotarjeta";g.cat="pagotarjeta";ch++}if(ch){try{saveLocal()}catch(e){}}}
 function saveLocal(){try{localStorage.setItem("fin27",JSON.stringify({gastos,estado}))}catch(e){toast("No se pudo guardar en el móvil")}}
 function setSync(txt,warn){const s=$("sync");s.textContent=txt;s.classList.toggle("warn",!!warn)}
 async function putGasto(g){
@@ -338,7 +342,7 @@ for(const id of ["dlg","idlg"])$(id).addEventListener("click",e=>{if(e.target.id
 $("pad").innerHTML=["1","2","3","4","5","6","7","8","9",".","0","⌫"].map(k=>`<button data-k="${k}" aria-label="${k==="⌫"?"Borrar":k}">${k}</button>`).join("");
 const SRCS=[["sanmo","Sanmo"],["yeguadas","Yeguadas"],["extra","Otro ingreso"]];
 let modo="gasto";
-function renderCats(){$("cats").innerHTML=modo==="gasto"?CATS.map(c=>`<button class="cat" data-c="${c[0]}">${c[1]}<span id="cl-${c[0]}"></span></button>`).join(""):SRCS.map(c=>`<button class="cat" data-c="${c[0]}" style="background:var(--ok)">${c[1]}<span>+ entra dinero</span></button>`).join("")+`<button class="cat nvbuy" data-nv="1" style="background:#76b900;grid-column:1/-1">Compré acciones de Nvidia<span>Se suman a tus acciones y salen de Revolut</span></button>`}
+function renderCats(){$("cats").innerHTML=modo==="gasto"?CATS.map(c=>`<button class="cat" data-c="${c[0]}">${c[1]}<span id="cl-${c[0]}"></span></button>`).join("")+`<button class="cat" data-pt="1" style="background:#ff2e7e;grid-column:1/-1">Pagué la tarjeta de crédito<span>Baja la deuda · no cuenta como gasto</span></button>`:SRCS.map(c=>`<button class="cat" data-c="${c[0]}" style="background:var(--ok)">${c[1]}<span>+ entra dinero</span></button>`).join("")+`<button class="cat nvbuy" data-nv="1" style="background:#76b900;grid-column:1/-1">Compré acciones de Nvidia<span>Se suman a tus acciones y salen de Revolut</span></button>`}
 renderCats();
 $("modo").onclick=e=>{const b=e.target.closest("[data-modo]");if(!b)return;modo=b.dataset.modo;
   document.querySelectorAll("[data-modo]").forEach(x=>x.classList.toggle("on",x===b));
@@ -366,7 +370,10 @@ function buyNv(){ask("¿Cuántas acciones has comprado?","Por ejemplo 5 o 0,35."
     const g={id:newId(),imp:Math.round(n*pxu*fx*100)/100,cat:"nvda",tipo:"inversion",acc:n,pxu:pxu,nota:`${fmt2(n)} acciones a $${fmt2(pxu)}`,fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual",cuenta:"revolut"};
     gastos.push(g);putGasto(g);document.querySelector('[data-modo="gasto"]').click();render();
     toast(`+${fmt2(n)} acciones de Nvidia`,()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()})})})}
-$("cats").onclick=e=>{const nb=e.target.closest("[data-nv]");if(nb){buyNv();return}const b=e.target.closest(".cat");if(!b||b.disabled)return;
+$("cats").onclick=e=>{const nb=e.target.closest("[data-nv]");if(nb){buyNv();return}
+  if(e.target.closest("[data-pt]")){const v=parseFloat(cur);if(!(v>0)){toast("Escribe primero el importe");return}const d=new Date();d.setDate(d.getDate()-dayOff);const ac=payWith==="tarjeta"||payWith==="efectivo"?"ubs":payWith;
+    const g={id:newId(),imp:Math.round(v*100)/100,cat:"pagotarjeta",tipo:"pagotarjeta",nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual",cuenta:ac};
+    gastos.push(g);putGasto(g);cur="0";$("note").value="";renderAmt&&renderAmt();render();toast(`Pago a la tarjeta: −${fmt2(v)} de deuda`,()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});return}const b=e.target.closest(".cat");if(!b||b.disabled)return;
   const v=parseFloat(cur);if(!(v>0))return;
   const d=new Date();d.setDate(d.getDate()-dayOff);
   const g={id:newId(),imp:Math.round(v*100)/100,cat:b.dataset.c,tipo:modo,nota:$("note").value.trim().slice(0,60),fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual",cuenta:payWith};
@@ -377,9 +384,9 @@ $("cats").onclick=e=>{const nb=e.target.closest("[data-nv]");if(nb){buyNv();retu
   toast(`${fmt2(g.imp)} CHF en ${c[1]} (${PAYN[g.cuenta]})`+(left==null?"":` · quedan ${fmt(left)}`),()=>{gastos=gastos.filter(x=>x.id!==g.id);delGasto(g);render()});
 };
 function extra(m){return gastos.filter(g=>g.tipo==="ingreso"&&cycOf(g.fecha)===m).reduce((a,g)=>a+g.imp,0)}
-function spent(m,cat){return gastos.filter(g=>g.tipo!=="ingreso"&&g.tipo!=="inversion"&&cycOf(g.fecha)===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
+function spent(m,cat){return gastos.filter(g=>g.tipo!=="ingreso"&&g.tipo!=="inversion"&&g.tipo!=="pagotarjeta"&&cycOf(g.fecha)===m&&(!cat||g.cat===cat)).reduce((a,g)=>a+g.imp,0)}
 function pendUBS(m){const ch=estado.checks[m]||{};return tasks(m).filter(t=>t.v&&t.k!=="descubierto"&&ch[t.k]==null).reduce((a,t)=>a+t.v,0)}
-function gastoCta(m,k){return gastos.filter(g=>g.tipo!=="ingreso"&&g.tipo!=="inversion"&&g.cuenta===k&&cycOf(g.fecha)===m).reduce((a,g)=>a+g.imp,0)}
+function gastoCta(m,k){return gastos.filter(g=>g.tipo!=="ingreso"&&g.tipo!=="inversion"&&g.tipo!=="pagotarjeta"&&g.cuenta===k&&cycOf(g.fecha)===m).reduce((a,g)=>a+g.imp,0)}
 function libre(k){const m=nowCyc();if(k==="tarjeta")return((CFG.gastoTarjeta&&CFG.gastoTarjeta[m])||0)-gastoCta(m,"tarjeta");
   const v=accVal(k);if(v==null)return null;return Math.max(0,k==="ubs"?v-pendUBS(m):v)}
 const PCTAS=[["ubs","UBS"],["revolut","Revolut"],["efectivo","Cash"],["tarjeta","Tarjeta"]];
@@ -390,7 +397,7 @@ const AUTO0=/^f:(Alquiler|Moto|Ordenador|Gimnasio)|^tarjeta$|^descubierto$/;
 function isAuto(k){const a=estado.auto||{};return typeof a[k]==="boolean"?a[k]:AUTO0.test(k)}
 function renderRecent(){renderLibre();
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
-  $("recent").innerHTML=r.length?r.map(g=>{const inc=g.tipo==="ingreso";const c=g.tipo==="inversion"?["","Compra Nvidia"]:inc?(SRCS.find(x=>x[0]===g.cat)||["","Ingreso"]):(CATS.find(x=>x[0]===g.cat)||["","Otros"]);const[,mo,da]=String(g.fecha).split("-");
+  $("recent").innerHTML=r.length?r.map(g=>{const inc=g.tipo==="ingreso";const c=g.tipo==="pagotarjeta"?["","Pago a la tarjeta"]:g.tipo==="inversion"?["","Compra Nvidia"]:inc?(SRCS.find(x=>x[0]===g.cat)||["","Ingreso"]):(CATS.find(x=>x[0]===g.cat)||["","Otros"]);const[,mo,da]=String(g.fecha).split("-");
     return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.cuenta?" · "+esc(PAYN[g.cuenta]||""):""}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v${inc?" done":""}">${inc?"+":""}${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
     :`<li class="empty">Aún no hay gastos. Apunta el primero: tarda dos toques.</li>`;
   const m=nowCyc(),B=budget(m);for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent=fmt(spent(m,c[0]))+" / "+fmt(catLim(m,c[0]))}
