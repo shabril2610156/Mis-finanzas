@@ -470,7 +470,7 @@ $("backup").addEventListener("click",e=>{if(e.target.id!=="bk")return;
   const blob=new Blob([JSON.stringify({v:1,cfg:CFG,gastos,estado},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mis-finanzas-"+ymd(new Date())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia guardada")});
 $("backup").addEventListener("click",e=>{if(e.target.id!=="cfgok")return;
-  try{const j=cfgFrom($("cfgin").value);if(typeof j.ingreso!=="number")throw 0;localStorage.setItem("fin27cfg",JSON.stringify(j));toast("Cifras actualizadas");setTimeout(()=>location.replace(location.pathname),700)}catch(err){toast("Ese código no es válido")}});
+  try{const j=cfgFrom($("cfgin").value);if(typeof j.ingreso!=="number")throw 0;localStorage.setItem("fin27cfg",JSON.stringify(j));toast("Cifras actualizadas");setTimeout(()=>location.replace(location.pathname),700)}catch(err){const v=$("cfgin").value||"";toast("Código no válido (v19 · "+v.replace(/\s/g,"").length+" letras, empieza "+v.trim().slice(0,6)+", acaba "+v.trim().slice(-6)+")")}});
 $("backup").addEventListener("change",e=>{if(e.target.id!=="rs")return;const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const j=JSON.parse(t);if(!Array.isArray(j.gastos))throw 0;gastos=j.gastos;estado=normEstado(j.estado||{});
     if(j.cfg&&STANDALONE)localStorage.setItem("fin27cfg",JSON.stringify(j.cfg));saveLocal();toast("Copia restaurada");setTimeout(()=>location.reload(),800)}).catch(()=>toast("Ese archivo no es una copia válida"))});
