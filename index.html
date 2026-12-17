@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 24</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 25</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 24</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 25</p>
   </section>
 </div>
 
@@ -383,12 +383,13 @@ function libre(k){const m=nowCyc();if(k==="tarjeta")return((CFG.gastoTarjeta&&CF
 const PCTAS=[["ubs","UBS"],["revolut","Revolut"],["efectivo","Cash"],["tarjeta","Tarjeta"]];
 function renderLibre(){const el=$("paylibre");if(!el)return;if(modo!=="gasto"){el.textContent="";return}
   el.innerHTML="Puedes gastar: "+PCTAS.map(([k,n])=>{const v=libre(k);return v==null?"":`${n} <b>${fmt(Math.max(0,v))}</b>`}).filter(Boolean).join(" · ")}
+function catLim(m,k){const o=estado.catMax&&estado.catMax[m];if(o&&typeof o[k]==="number")return o[k];const c=CATS.find(x=>x[0]===k);const B=budget(m);if(B==null||B===VARS)return c[2];return Math.round(c[2]*(B+extra(m))/VARS)}
 function renderRecent(){renderLibre();
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
   $("recent").innerHTML=r.length?r.map(g=>{const inc=g.tipo==="ingreso";const c=g.tipo==="inversion"?["","Compra Nvidia"]:inc?(SRCS.find(x=>x[0]===g.cat)||["","Ingreso"]):(CATS.find(x=>x[0]===g.cat)||["","Otros"]);const[,mo,da]=String(g.fecha).split("-");
     return`<li><div class="what"><b>${esc(c[1])}</b><i>${esc(+da+" "+(MESES[+mo-1]||"").slice(0,3))}${g.cuenta?" · "+esc(PAYN[g.cuenta]||""):""}${g.nota?" · "+esc(g.nota):""}</i></div><span class="v${inc?" done":""}">${inc?"+":""}${esc(fmt2(g.imp))}</span><button class="x" data-del="${esc(g.id)}" aria-label="Borrar gasto">×</button></li>`}).join("")
     :`<li class="empty">Aún no hay gastos. Apunta el primero: tarda dos toques.</li>`;
-  const m=nowCyc(),B=budget(m);for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent=B===VARS?"quedan "+fmt(c[2]-spent(m,c[0])):"llevas "+fmt(spent(m,c[0]))}
+  const m=nowCyc(),B=budget(m);for(const c of CATS){const el=$("cl-"+c[0]);if(el)el.textContent=fmt(spent(m,c[0]))+" / "+fmt(catLim(m,c[0]))}
 }
 $("recent").onclick=e=>{const id=e.target.closest("[data-del]")?.dataset.del;if(!id)return;const g=gastos.find(x=>x.id===id);if(!g)return;
   gastos=gastos.filter(x=>x.id!==id);delGasto(g);render();toast("Gasto borrado",()=>{gastos.push(g);putGasto(g);render()})};
@@ -416,9 +417,8 @@ function renderMes(){
       <p class="sub" style="margin-top:8px">Gastado ${fmt(s)} de ${fmt(B+X)} CHF${X?` (incluye ${fmt(X)} de ingresos extra)`:""}. ${ex}</p>
       <button class="btn ghost" id="setdisp" style="margin-top:10px;min-height:36px;font-size:14px">${custom?"Cambiar cantidad":"Tengo otra cantidad este mes"}</button>`;
   }
-  $("catbars").innerHTML=CATS.map(c=>{const sp=spent(m,c[0]);
-    if(custom)return`<div class="row"><div class="rl" style="align-items:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CATCOL[c[0]]};margin-right:8px"></i>${c[1]}</span><span class="num" style="font-size:22px;color:${CATCOL[c[0]]}">${fmt(sp)}</span></div></div>`;
-    return`<div class="row"><div class="rl" style="align-items:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CATCOL[c[0]]};margin-right:8px"></i>${c[1]}</span><span class="num"><b style="font-size:22px;color:${CATCOL[c[0]]}">${fmt(sp)}</b> / ${fmt(c[2])}</span></div><div class="bar"><i class="${sp>c[2]?"over":""}" style="width:${Math.min(100,sp/c[2]*100)}%"></i></div></div>`}).join("")+`<div class="row" style="border-top:2px solid var(--ink);margin-top:4px;padding-top:10px"><div class="rl" style="align-items:center"><b style="font-size:18px">Total gastado</b><span class="num" style="font-size:26px;font-weight:700;color:#e6007e">${fmt(spent(m))}${custom?"":` <span style="font-size:15px;color:var(--ink);font-weight:500">/ ${fmt(VARS)}</span>`}</span></div></div>`;
+  $("catbars").innerHTML=CATS.map(c=>{const sp=spent(m,c[0]),L=catLim(m,c[0]);
+    return`<div class="row" data-cat="${c[0]}" style="cursor:pointer"><div class="rl" style="align-items:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CATCOL[c[0]]};margin-right:8px"></i>${c[1]}</span><span class="num"><b style="font-size:22px;color:${sp>L?"#d92d20":CATCOL[c[0]]}">${fmt(sp)}</b> / ${fmt(L)}</span></div><div class="bar"><i class="${sp>L?"over":""}" style="width:${L?Math.min(100,sp/L*100):100}%;background:${sp>L?"":CATCOL[c[0]]}"></i></div></div>`}).join("")+`<div class="row" style="border-top:2px solid var(--ink);margin-top:4px;padding-top:10px"><div class="rl" style="align-items:center"><b style="font-size:18px">Total gastado</b><span class="num" style="font-size:26px;font-weight:700;color:#e6007e">${fmt(spent(m))} <span style="font-size:15px;color:var(--ink);font-weight:500">/ ${fmt(CATS.reduce((a,c)=>a+catLim(m,c[0]),0))}</span></span></div></div><p class="sub" style="margin-top:8px">Toca una categoría para cambiar su máximo.</p>`;
   const fj=fijos(m).reduce((a,f)=>a+f[1],0);
   const tk=tasks(m).filter(t=>t.v&&!t.fijo);
   const real=Math.max(s,B||0);
@@ -615,6 +615,8 @@ $("tasks").onclick=e=>{if(e.target.id==="allfijos"&&ready()){const m=viewM,ch=Ob
   else{commit(true);if(k==="importar"){tab="cuentas";showTab()}}
 };
 
+$("catbars").addEventListener("click",e=>{const r=e.target.closest("[data-cat]");if(!r||!ready())return;const k=r.dataset.cat,m=viewM,c=CATS.find(x=>x[0]===k);
+  ask("Máximo para "+c[1],"Cuánto quieres gastar como mucho en este ciclo.",String(catLim(m,k)),v=>{const cm=Object.assign({},estado.catMax||{});cm[m]=Object.assign({},cm[m]||{},{[k]:v});estado.catMax=cm;putEstado();render();toast("Máximo de "+c[1]+": "+fmt(v))})});
 /* ---------- nav ---------- */
 document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{viewM=clampM(addM(viewM,+b.dataset.mv));render()});
 function showTab(){document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===tab));
@@ -702,6 +704,7 @@ setTimeout(()=>{if(mode==="cargando")goLocal()},30000);
 }
 
 document.addEventListener("gesturestart",e=>e.preventDefault());
+
 </script>
 </body>
 </html>
