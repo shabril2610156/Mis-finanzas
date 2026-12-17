@@ -168,7 +168,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 18</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 19</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -193,7 +193,7 @@ select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:10px;border:1px
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 18</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 19</p>
   </section>
 </div>
 
@@ -246,8 +246,11 @@ const STANDALONE=!window.claude;
 
 /* ---------- config ---------- */
 const EMPTY_CFG={ingreso:0,deuda0:0,inicio:nowMes(),fin:addM(nowMes(),12),fijos:[],tarjeta:{},pagos:[],cuentas:{}};
-function cfgFrom(str){str=String(str).trim();const i=str.indexOf("cfg=");if(i>=0)str=str.slice(i+4);
-  const b=str.replace(/-/g,"+").replace(/_/g,"/").replace(/\s/g,"");return JSON.parse(decodeURIComponent(escape(atob(b))))}
+function cfgDec(t){let b=t.replace(/-/g,"+").replace(/_/g,"/");b=b.slice(0,b.length-(b.length%4===1?1:0));while(b.length%4)b+="=";return JSON.parse(decodeURIComponent(escape(atob(b))))}
+function cfgFrom(str){str=String(str).replace(/[\u200b-\u200d\ufeff]/g,"");const i=str.indexOf("cfg=");if(i>=0)str=str.slice(i+4);
+  const c=[];for(const x of [str,str.replace(/\s/g,"")]){const m=x.match(/eyJ[A-Za-z0-9_\-+\/]+/g);if(m)c.push(...m.sort((p,q)=>q.length-p.length).slice(0,2))}c.push(str.trim());
+  for(const t of c)for(let k=0;k<12&&k<t.length;k++){try{const j=cfgDec(t.slice(0,t.length-k));if(j&&typeof j==="object")return j}catch(e){}}
+  throw new Error("cfg")}
 function loadCfg(){
   if(BUILTIN_CFG)return BUILTIN_CFG;
   try{const h=location.hash;if(h.startsWith("#cfg=")){const j=cfgFrom(h);const old=localStorage.getItem("fin27cfg");
