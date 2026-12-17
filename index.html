@@ -447,8 +447,8 @@ function renderCuentas(){
     return`<li><div class="what"><b style="text-transform:capitalize">${mName(m)}</b><i>${paid?"Pagado":pl<0?"Lo que quede":"Plan"}</i></div><span class="v${paid?" done":""}">${paid?"✓ "+fmt(p):pl<0?"resto":fmt(pl)}</span></li>`}).join("");
   if(STANDALONE||mode==="local")$("backup").innerHTML=`<h2>Copia de seguridad</h2><div class="card"><p class="sub">Tus datos viven solo en este móvil. Guarda una copia de vez en cuando (en iCloud o Drive).</p>
     <div class="btns"><button class="btn" id="bk">Guardar copia</button><label class="btn ghost filebtn">Restaurar<input type="file" id="rs" accept=".json,application/json"></label></div></div>
-    <h2>Actualizar mis cifras</h2><div class="card"><p class="sub">Cuando Claude te pase un código nuevo, pégalo aquí. Tus gastos no se tocan.</p>
-    <div class="fix"><input id="cfgin" placeholder="Pega el código" autocomplete="off"><button class="btn" id="cfgok">Aplicar</button></div></div>
+    <h2>Actualizar mis cifras</h2><div class="card"><p class="sub">Cuando Claude te pase una clave o un código, escríbelo aquí. Tus gastos no se tocan.</p>
+    <div class="fix"><input id="cfgin" placeholder="Clave o código" autocomplete="off"><button class="btn" id="cfgok">Aplicar</button></div></div>
     <h2>Seguridad</h2><div class="card">${LOCKD()?`<p class="sub">La app pide tu código al abrirla y tras 1 minuto fuera.${LOCKD().cred?" Face ID activado.":""}</p>
       <div class="btns">${!LOCKD().cred&&window.PublicKeyCredential?`<button class="btn" id="bioon">Activar Face ID</button>`:""}<button class="btn ghost" id="pinoff">Quitar código</button></div>`
       :`<p class="sub">Pon un código para que nadie que coja tu móvil vea tus cuentas.</p><div class="btns"><button class="btn pink" id="pinon">Poner código</button></div>`}</div>`;
@@ -469,7 +469,13 @@ $("fixb").onclick=()=>{const v=num($("fixv").value);if(isNaN(v)||!ready())return
 $("backup").addEventListener("click",e=>{if(e.target.id!=="bk")return;
   const blob=new Blob([JSON.stringify({v:1,cfg:CFG,gastos,estado},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mis-finanzas-"+ymd(new Date())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia guardada")});
-$("backup").addEventListener("click",e=>{if(e.target.id!=="cfgok")return;
+async function cfgClave(k){const r=await fetch("cifras.enc?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("nofile");const f=await r.json();
+  const B=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(k),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:B(f.s),iterations:f.n,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:B(f.iv)},key,B(f.c));return JSON.parse(new TextDecoder().decode(pt))}
+$("backup").addEventListener("click",async e=>{if(e.target.id!=="cfgok")return;
+  const kv=($("cfgin").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(kv.length>=8&&kv.length<=14&&!/^EYJ/.test(kv)){try{const j=await cfgClave(kv);if(typeof j.ingreso!=="number")throw 0;localStorage.setItem("fin27cfg",JSON.stringify(j));toast("Cifras actualizadas");setTimeout(()=>location.replace(location.pathname),700)}catch(err){toast(String(err&&err.message)==="nofile"?"Aún no hay cifras nuevas para cargar":"Esa clave no es correcta")}return}
   try{const j=cfgFrom($("cfgin").value);if(typeof j.ingreso!=="number")throw 0;localStorage.setItem("fin27cfg",JSON.stringify(j));toast("Cifras actualizadas");setTimeout(()=>location.replace(location.pathname),700)}catch(err){const v=$("cfgin").value||"";toast("Código no válido (v19 · "+v.replace(/\s/g,"").length+" letras, empieza "+v.trim().slice(0,6)+", acaba "+v.trim().slice(-6)+")")}});
 $("backup").addEventListener("change",e=>{if(e.target.id!=="rs")return;const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const j=JSON.parse(t);if(!Array.isArray(j.gastos))throw 0;gastos=j.gastos;estado=normEstado(j.estado||{});
