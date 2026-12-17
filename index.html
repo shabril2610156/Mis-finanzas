@@ -164,7 +164,6 @@ button{-webkit-user-select:none;user-select:none}
     <div class="mnav"><button data-mv="-1" aria-label="Mes anterior">‹</button><b id="mname"></b><button data-mv="1" aria-label="Mes siguiente">›</button></div>
     <div class="card hero" id="hero"></div>
     <div class="card" id="porcta" hidden></div>
-    <div class="card" id="lunes"></div>
     <h2>Por categoría</h2>
     <div class="card" id="catbars"></div>
     <div id="plansec"><h2>El mes entero</h2>
@@ -175,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 31</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 32</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -200,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 31</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 32</p>
   </section>
 </div>
 
@@ -282,8 +281,8 @@ function tasks(m){
   if(m>=CFG.inicio)for(const f of fijos(m))t.push({k:"f:"+f[0],t:f[0],i:"Gasto fijo · un toque y listo",v:f[1],fijo:1});
   if(cp!==0)t.push({k:"tarjeta",t:"Pagar la tarjeta",i:cp<0?"Último pago: lo que quede":"Más que el mínimo",v:cp<0?Math.max(0,saldo()):cp});
   for(const p of CFG.pagos)if(inR(m,p.desde,p.hasta))t.push({k:p.k,t:p.t,i:p.i,v:p.v});
-  if(m>=CFG.inicio){const vf=(estado.viernes||[]).filter(d=>d.slice(0,7)===addM(m,-1)).length;const est=vf?` (~${fmt(Math.round(vf*8.4*(CFG.horaNeta||32.3)))} por ${vf} viernes)`:"";
-    t.push({k:"extra",t:saldo()>0?"Día 19: el extra a la tarjeta":"Día 19: repartir el extra",i:(saldo()>0?"Todo lo cobrado por encima de 4.700 → tarjeta":"60 % fondo de emergencia / 40 % pilar 3a (50 % 3a / 50 % ETF cuando el fondo pase de 10.000)")+est,v:null})}
+  if(m>=CFG.inicio&&!((CFG.bonus||{})[m])){const ed=(estado.extraDest||{})[m];const toCard=ed?ed==="tarjeta":saldo()>0;
+    t.push({k:"extra",t:"Día 19: ¿cuánto cobraste de más?",i:(toCard?"La diferencia con 4.700 va entera a la tarjeta":"La diferencia con 4.700: 60 % fondo de emergencia / 40 % pilar 3a (50 % 3a / 50 % ETF cuando el fondo pase de 10.000)"),v:null})}
   t.push({k:"importar",t:"Importar los extractos del mes",i:"UBS, Revolut y tarjeta, en Cuentas",v:null});
   t.push({k:"revisar",t:"Revisar el mes en la pestaña Mes",i:"5 minutos, el último día",v:null});
   return t;
@@ -294,7 +293,7 @@ const VARS=CATS.reduce((a,c)=>a+c[2],0);
 let gastos=[], estado={checks:{},ajuste:null,cuentas:{},reglas:{},disp:{}}, mode="cargando", estadoReady=false;
 let gcol=null, edoc=null, pending=[], writing=Promise.resolve();
 let cur="0", dayOff=0, viewM=clampM(nowCyc()), tab="apuntar";
-function pagado(){let s=0;for(const m in estado.checks){const v=estado.checks[m]&&estado.checks[m].tarjeta;if(typeof v==="number")s+=v}return s}
+function pagado(){let s=0;const D=estado.extraDest||{};for(const m in estado.checks){const c=estado.checks[m]||{};if(typeof c.tarjeta==="number")s+=c.tarjeta;if(typeof c.extra==="number"&&D[m]==="tarjeta")s+=c.extra}return s}
 const since=c=>c?(c.ts||Date.parse(c.fecha+"T00:00:00")||0):0;
 const usado=(k,from)=>gastos.filter(g=>g.cuenta===k&&g.fuente==="manual"&&g.t>from).reduce((a,g)=>a+(g.tipo==="ingreso"?-g.imp:g.imp),0);
 function saldo(){const a=estado.ajuste;const p=pagado();return (a?a.saldo-(p-a.pagado):CFG.deuda0-p)+usado("tarjeta",a?since(a):0)}
@@ -387,17 +386,7 @@ const PCTAS=[["ubs","UBS"],["revolut","Revolut"],["efectivo","Cash"],["tarjeta",
 function renderLibre(){const el=$("paylibre");if(!el)return;if(modo!=="gasto"){el.textContent="";return}
   el.innerHTML="Puedes gastar: "+PCTAS.map(([k,n])=>{const v=libre(k);return v==null?"":`${n} <b>${fmt(Math.max(0,v))}</b>`}).filter(Boolean).join(" · ")}
 function catLim(m,k){const o=estado.catMax&&estado.catMax[m];if(o&&typeof o[k]==="number")return o[k];const c=CATS.find(x=>x[0]===k);const B=budget(m);if(B==null||B===VARS)return c[2];return Math.round(c[2]*(B+extra(m))/VARS)}
-const HORA=()=>CFG.horaNeta||32.3, HLUN=8.4;
-function lunesDe(mes){return(estado.viernes||[]).filter(d=>d.slice(0,7)===mes)}
-function lunCal(m){return m===nowCyc()?ymd(new Date()).slice(0,7):addM(m,1)}
-function renderLunes(m0){const el=$("lunes");if(!el)return;const m=lunCal(m0),prev=addM(m0,-1),tr=lunesDe(m),co=lunesDe(prev);
-  const eur=n=>fmt(Math.round(n*HLUN*HORA()));const mn=k=>MESES[+k.slice(5,7)-1];
-  el.innerHTML=`<p class="sub" style="margin-bottom:6px">Horas extra (viernes trabajados)</p>
-  <div class="rl" style="align-items:center"><span>Viernes de ${mn(m)}: <b>${tr.length}</b> · ${fmt2(tr.length*HLUN)} h</span><b style="font-size:20px;color:#0f9d76">~${eur(tr.length)}</b></div>
-  <p class="sub" style="margin:2px 0 10px">Se cobran con el sueldo del 19 de ${MESES[+addM(m,1).slice(5,7)-1]}${CFG.horaNeta?"":" (estimado a 32,3 CHF/h)"}.</p>
-  ${co.length?`<p class="sub" style="margin:0 0 10px">En este ciclo deberían entrar ~${eur(co.length)} por ${co.length} viernes de ${mn(prev)}. Cuando lleguen, apúntalos en Ingreso.</p>`:""}
-  <div class="fix"><button class="btn" id="lunadd" style="flex:1">+ Viernes trabajado</button>${tr.length?`<button class="btn ghost" id="lundel">Quitar</button>`:""}</div>`}
-const AUTO0=/^f:(Alquiler|Moto|Ordenador|Gimnasio)|^tarjeta$/;
+const AUTO0=/^f:(Alquiler|Moto|Ordenador|Gimnasio)|^tarjeta$|^descubierto$/;
 function isAuto(k){const a=estado.auto||{};return typeof a[k]==="boolean"?a[k]:AUTO0.test(k)}
 function renderRecent(){renderLibre();
   const r=[...gastos].sort((a,b)=>(b.fecha+b.t).localeCompare(a.fecha+a.t)).slice(0,10);
@@ -414,7 +403,7 @@ function budget(m){const d=estado.disp&&estado.disp[m];if(typeof d==="number")re
 function renderMes(){
   const m=viewM;$("mname").textContent=cycName(m);
   const B=budget(m), custom=B!==VARS, s=spent(m), isNow=m===nowCyc();
-  $("plansec").hidden=m<CFG.inicio;renderLunes(m);
+  $("plansec").hidden=m<CFG.inicio;
   if(isNow){$("porcta").hidden=false;$("porcta").innerHTML=`<p class="sub" style="margin-bottom:6px">Este ciclo, por tarjeta</p><table class="tbl" style="width:100%">${PCTAS.map(([k,n])=>{const g=gastoCta(m,k),l=libre(k);return`<tr><td>${n}</td><td style="text-align:right">gastado ${fmt(g)}</td><td style="text-align:right"><b>${l==null?"—":"puedes "+fmt(Math.max(0,l))}</b></td></tr>`}).join("")}</table><p class="sub" style="margin-top:6px">UBS: lo que queda después de los pagos pendientes de Tareas. Tarjeta de crédito: 0 mientras la estás pagando.</p>`}else $("porcta").hidden=true;
   if(B==null){
     $("hero").className="card hero";
@@ -435,7 +424,7 @@ function renderMes(){
   $("catbars").innerHTML=CATS.map(c=>{const sp=spent(m,c[0]),L=catLim(m,c[0]);
     return`<div class="row" data-cat="${c[0]}" style="cursor:pointer"><div class="rl" style="align-items:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${CATCOL[c[0]]};margin-right:8px"></i>${c[1]}</span><span class="num"><b style="font-size:22px;color:${sp>L?"#d92d20":CATCOL[c[0]]}">${fmt(sp)}</b> / ${fmt(L)}</span></div><div class="bar"><i class="${sp>L?"over":""}" style="width:${L?Math.min(100,sp/L*100):100}%;background:${sp>L?"":CATCOL[c[0]]}"></i></div></div>`}).join("")+`<div class="row" style="border-top:2px solid var(--ink);margin-top:4px;padding-top:10px"><div class="rl" style="align-items:center"><b style="font-size:18px">Total gastado</b><span class="num" style="font-size:26px;font-weight:700;color:#e6007e">${fmt(spent(m))} <span style="font-size:15px;color:var(--ink);font-weight:500">/ ${fmt(CATS.reduce((a,c)=>a+catLim(m,c[0]),0))}</span></span></div></div><p class="sub" style="margin-top:8px">Toca una categoría para cambiar su máximo.</p>`;
   const fj=fijos(m).reduce((a,f)=>a+f[1],0);
-  const tk=tasks(m).filter(t=>t.v&&!t.fijo);
+  const tk=tasks(m).filter(t=>t.v&&!t.fijo);{const xv=(estado.checks[m]||{}).extra;if(typeof xv==="number"&&xv>0)tk.push({k:"extra",t:(estado.extraDest||{})[m]==="tarjeta"?"Extra a la tarjeta":"Extra al ahorro",v:xv})}
   const real=Math.max(s,B||0);
   const sobra=ing(m)+extra(m)-fj-tk.reduce((a,t)=>a+t.v,0)-real;
   const XI=extra(m);
@@ -611,7 +600,7 @@ $("iok").onclick=async()=>{const on=imp.items.filter(i=>i.on);const acc=imp.acc;
 /* ---------- Tareas ---------- */
 function renderTareas(){
   const m=viewM;$("tname").textContent=cycName(m);
-  const tk=tasks(m), ch=estado.checks[m]||{};
+  const tk=tasks(m).filter(t=>t.k!=="descubierto"), ch=estado.checks[m]||{};
   const done=tk.filter(t=>ch[t.k]!=null).length;
   $("tprog").textContent=`${done} de ${tk.length} hechas`;
   const pend=tk.filter(t=>t.fijo&&ch[t.k]==null);
@@ -625,7 +614,12 @@ $("tasks").onclick=e=>{if(e.target.id==="allfijos"&&ready()){const m=viewM,ch=Ob
   const m=viewM,k=b.dataset.k,t=tasks(m).find(x=>x.k===k);
   const ch=Object.assign({},estado.checks[m]||{});
   const commit=val=>{if(val===undefined)delete ch[k];else ch[k]=val;estado.checks=Object.assign({},estado.checks,{[m]:ch});const T=Object.assign({},estado.checksT||{});if(val===undefined)delete T[m+"|"+k];else T[m+"|"+k]=Date.now();estado.checksT=T;putEstado();render()};
-  if(ch[k]!=null){commit(undefined);return}
+  if(ch[k]!=null){if(k==="extra"){const tg="extra19:"+m;for(const g of gastos.filter(x=>x.tag===tg))delGasto(g);gastos=gastos.filter(x=>x.tag!==tg);const D=Object.assign({},estado.extraDest||{});delete D[m];estado.extraDest=D}commit(undefined);return}
+  if(k==="extra"){ask("¿Cuánto cobraste de más?","Lo que entró en UBS el 19 menos 4.700. Pon 0 si no hubo extra.","",v=>{if(!(v>0)){commit(0);toast("Apuntado: sin extra este mes");return}
+      const toCard=saldo()>0;const [cy,cm]=m.split("-").map(Number);const st=new Date(cy,cm-1,COBRO,12);const d=Date.now()<st.getTime()?st:new Date();
+      const g={id:newId(),imp:Math.round(v*100)/100,cat:"extra",tipo:"ingreso",nota:"Extra sobre 4.700",tag:"extra19:"+m,fecha:ymd(d),mes:ymd(d).slice(0,7),t:Date.now(),fuente:"manual",cuenta:"ubs"};
+      gastos.push(g);putGasto(g);estado.extraDest=Object.assign({},estado.extraDest||{},{[m]:toCard?"tarjeta":"ahorro"});commit(v);
+      toast(toCard?`+${fmt(v)} extra: pásalos a la tarjeta`:`+${fmt(v)} extra: ${fmt(v*.6)} al fondo y ${fmt(v*.4)} al 3a`)});return}
   if(t.fijo){commit(t.v);toast(t.t+" pagado ("+fmt(t.v)+"). Toca otra vez para deshacer.");return}
   if(t.v!=null)ask(t.t,"¿Cuánto has pagado? Cambia el número si no fue exacto.",String(Math.round(t.v)),v=>{commit(v);if(k==="tarjeta")toast("Pago apuntado. La deuda ya ha bajado.")});
   else{commit(true);if(k==="importar"){tab="cuentas";showTab()}}
@@ -633,12 +627,6 @@ $("tasks").onclick=e=>{if(e.target.id==="allfijos"&&ready()){const m=viewM,ch=Ob
 
 $("catbars").addEventListener("click",e=>{const r=e.target.closest("[data-cat]");if(!r||!ready())return;const k=r.dataset.cat,m=viewM,c=CATS.find(x=>x[0]===k);
   ask("Máximo para "+c[1],"Cuánto quieres gastar como mucho en este ciclo.",String(catLim(m,k)),v=>{const cm=Object.assign({},estado.catMax||{});cm[m]=Object.assign({},cm[m]||{},{[k]:v});estado.catMax=cm;putEstado();render();toast("Máximo de "+c[1]+": "+fmt(v))})});
-$("lunes").addEventListener("click",e=>{if(!ready())return;
-  if(e.target.id==="lunadd"){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+2)%7));const k=ymd(d);const L=(estado.viernes||[]).slice();
-    if(L.includes(k)){toast("El viernes "+k.slice(8)+"."+k.slice(5,7)+" ya está apuntado");return}
-    L.push(k);L.sort();estado.viernes=L;putEstado();render();toast("Viernes "+k.slice(8)+"."+k.slice(5,7)+" apuntado: +8,4 h",()=>{estado.viernes=(estado.viernes||[]).filter(x=>x!==k);putEstado();render()})}
-  if(e.target.id==="lundel"){const tr=lunesDe(lunCal(viewM));if(!tr.length)return;const k=tr[tr.length-1];estado.viernes=(estado.viernes||[]).filter(x=>x!==k);putEstado();render();toast("Quitado el viernes "+k.slice(8)+"."+k.slice(5,7))}});
-$("sumtbl").addEventListener("click",e=>{const r=e.target.closest("[data-auto]");if(!r||!ready())return;const k=r.dataset.auto;const a=Object.assign({},estado.auto||{});a[k]=!isAuto(k);estado.auto=a;putEstado();render();toast(a[k]?"Marcado como automático":"Ya no es automático")});
 /* ---------- nav ---------- */
 document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{viewM=clampM(addM(viewM,+b.dataset.mv));render()});
 function showTab(){document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===tab));
