@@ -175,7 +175,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 28</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 29</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -200,7 +200,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 28</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 29</p>
   </section>
 </div>
 
@@ -282,6 +282,8 @@ function tasks(m){
   if(m>=CFG.inicio)for(const f of fijos(m))t.push({k:"f:"+f[0],t:f[0],i:"Gasto fijo · un toque y listo",v:f[1],fijo:1});
   if(cp!==0)t.push({k:"tarjeta",t:"Pagar la tarjeta",i:cp<0?"Último pago: lo que quede":"Más que el mínimo",v:cp<0?Math.max(0,saldo()):cp});
   for(const p of CFG.pagos)if(inR(m,p.desde,p.hasta))t.push({k:p.k,t:p.t,i:p.i,v:p.v});
+  if(m>=CFG.inicio){const vf=(estado.viernes||[]).filter(d=>d.slice(0,7)===addM(m,-1)).length;const est=vf?` (~${fmt(Math.round(vf*8.4*(CFG.horaNeta||32.3)))} por ${vf} viernes)`:"";
+    t.push({k:"extra",t:saldo()>0?"Día 19: el extra a la tarjeta":"Día 19: repartir el extra",i:(saldo()>0?"Todo lo cobrado por encima de 4.700 → tarjeta":"60 % fondo de emergencia / 40 % pilar 3a (50 % 3a / 50 % ETF cuando el fondo pase de 10.000)")+est,v:null})}
   t.push({k:"importar",t:"Importar los extractos del mes",i:"UBS, Revolut y tarjeta, en Cuentas",v:null});
   t.push({k:"revisar",t:"Revisar el mes en la pestaña Mes",i:"5 minutos, el último día",v:null});
   return t;
