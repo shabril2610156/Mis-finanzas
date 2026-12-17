@@ -175,7 +175,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 29</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 30</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -200,7 +200,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 29</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 30</p>
   </section>
 </div>
 
@@ -438,8 +438,9 @@ function renderMes(){
   const sobra=ing(m)+extra(m)-fj-tk.reduce((a,t)=>a+t.v,0)-real;
   const XI=extra(m);
   $("sumtbl").innerHTML=`<tr><td>Sueldo neto${ing(m)>CFG.ingreso?" + horas extra":""}</td><td>${fmt(ing(m))}</td></tr>${XI?`<tr><td>Ingresos extra</td><td>+${fmt(XI)}</td></tr>`:""}
-    <tr><td>Fijos (alquiler, moto, seguro…)</td><td>−${fmt(fj)}</td></tr>
-    ${tk.map(t=>`<tr><td>${esc(t.t)}</td><td>−${fmt(t.v)}</td></tr>`).join("")}
+    <tr><td colspan="2" style="font-size:13px;padding-top:6px"><span style="color:#3b6fe0">● Fijos de cada mes</span> &nbsp; <span style="color:#e8663d">● Facturas y pagos de este mes</span></td></tr>
+    ${fijos(m).map(f=>`<tr style="color:#3b6fe0"><td>● ${esc(f[0])}</td><td>−${fmt2(f[1])}</td></tr>`).join("")}
+    ${tk.map(t=>`<tr style="color:#e8663d"><td>● ${esc(t.t)}</td><td>−${fmt2(t.v)}</td></tr>`).join("")}
     <tr><td>Día a día ${s>B?"(real)":"(presupuesto)"}</td><td>−${fmt(real)}</td></tr>
     <tr class="tot${sobra<0?" neg":""}"><td>${sobra>=0?"Margen que sobra":"Falta"}</td><td>${sobra<0?"−":""}${fmt(Math.abs(sobra))}</td></tr>`;
 }
