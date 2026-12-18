@@ -25,6 +25,11 @@ def nasdaq(sym):
     pct = d.get("percentageChange", "").replace("%", "").replace("+", "")
     return p, float(pct) if pct else None
 
+def stooq(sym):
+    l = fetch(f"https://stooq.com/q/l/?s={sym.lower()}.us&f=sd2t2ohlcp&h&e=csv").strip().splitlines()[1].split(",")
+    p = float(l[6]); prev = float(l[7]) if len(l) > 7 and l[7] not in ("", "N/D") else None
+    return p, round((p / prev - 1) * 100, 2) if prev else None
+
 def frankfurter():
     return json.loads(fetch("https://api.frankfurter.app/latest?from=USD&to=CHF"))["rates"]["CHF"], None
 
@@ -36,10 +41,10 @@ def first(*fns):
             print("falló", f, e, file=sys.stderr)
     raise SystemExit("sin datos")
 
-p, c = first(lambda: yahoo("NVDA"), lambda: nasdaq("NVDA"))
+p, c = first(lambda: yahoo("NVDA"), lambda: nasdaq("NVDA"), lambda: stooq("NVDA"))
 time.sleep(10)
 try:
-    tp, tc = first(lambda: yahoo("TTWO"), lambda: nasdaq("TTWO"))
+    tp, tc = first(lambda: yahoo("TTWO"), lambda: stooq("TTWO"), lambda: nasdaq("TTWO"))
 except SystemExit:
     tp = None
 fx, _ = first(lambda: yahoo("USDCHF=X"), frankfurter)
