@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 34</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 35</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 34</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 35</p>
   </section>
 </div>
 
@@ -453,7 +453,7 @@ function nvH(){const c=cuenta("nvidia")||{};const from=c.tsAcc||0;let n=c.accion
 function nvLive(){const h=nvH();if(!h.acciones||!PX||!PX.nvda||!PX.usdchf)return null;return h.acciones*PX.nvda.usd*PX.usdchf}
 function hace(iso){const m=Math.round((Date.now()-Date.parse(iso))/6e4);if(!(m>=0))return"";if(m<60)return"hace "+m+" min";const h=Math.round(m/60);if(h<48)return"hace "+h+" h";return"hace "+Math.round(h/24)+" días"}
 function paydays(from){const out=[];if(!CFG.ingreso)return out;const f=new Date(from),now=Date.now();let y=f.getFullYear(),mo=f.getMonth();
-  for(let i=0;i<60;i++){const d=new Date(y,mo,COBRO);if(d.getTime()>now)break;if(d.getTime()>from)out.push(y+"-"+pad2(mo+1));mo++;if(mo>11){mo=0;y++}}return out}
+  for(let i=0;i<60;i++){const d=new Date(y,mo,COBRO);if(d.getDay()===6)d.setDate(d.getDate()-1);else if(d.getDay()===0)d.setDate(d.getDate()-2);if(d.getTime()>now)break;if(d.getTime()>from)out.push(y+"-"+pad2(mo+1));mo++;if(mo>11){mo=0;y++}}return out}
 function cobrosUBS(from){return paydays(from).reduce((a,m)=>a+ing(m),0)}
 function pagosUBS(from){let t=0;const T=estado.checksT||{};for(const m in estado.checks){const ch=estado.checks[m]||{};for(const k in ch){if(k!=="descubierto"&&typeof ch[k]==="number"&&(T[m+"|"+k]||0)>from)t+=ch[k]}}return t}
 function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());if(k==="nvidia"){const L=nvLive();if(L!=null)return L}const c=cuenta(k);if(!c)return null;
