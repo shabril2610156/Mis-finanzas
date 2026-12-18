@@ -1,4 +1,4 @@
-"""Descarga el precio de NVDA (USD) y el cambio USD/CHF y los guarda en prices.json."""
+"""Descarga el precio de NVDA y TTWO (USD) y el cambio USD/CHF y los guarda en prices.json."""
 import json, urllib.request, datetime, sys, time
 
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
@@ -19,8 +19,8 @@ def yahoo(sym):
             last = e; print("yahoo", host, sym, e, file=sys.stderr); time.sleep(3)
     raise last
 
-def nasdaq_nvda():
-    d = json.loads(fetch("https://api.nasdaq.com/api/quote/NVDA/info?assetclass=stocks"))["data"]["primaryData"]
+def nasdaq(sym):
+    d = json.loads(fetch(f"https://api.nasdaq.com/api/quote/{sym}/info?assetclass=stocks"))["data"]["primaryData"]
     p = float(d["lastSalePrice"].replace("$", "").replace(",", ""))
     pct = d.get("percentageChange", "").replace("%", "").replace("+", "")
     return p, float(pct) if pct else None
@@ -36,9 +36,15 @@ def first(*fns):
             print("falló", f, e, file=sys.stderr)
     raise SystemExit("sin datos")
 
-p, c = first(lambda: yahoo("NVDA"), nasdaq_nvda)
+p, c = first(lambda: yahoo("NVDA"), lambda: nasdaq("NVDA"))
+try:
+    tp, tc = first(lambda: yahoo("TTWO"), lambda: nasdaq("TTWO"))
+except SystemExit:
+    tp = None
 fx, _ = first(lambda: yahoo("USDCHF=X"), frankfurter)
 out = {"t": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
        "nvda": {"usd": round(p, 4), "chg": c}, "usdchf": round(fx, 5)}
+if tp:
+    out["ttwo"] = {"usd": round(tp, 4), "chg": tc}
 json.dump(out, open("prices.json", "w"), indent=1)
 print(out)

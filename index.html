@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 37</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 38</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 37</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 38</p>
   </section>
 </div>
 
@@ -237,7 +237,7 @@ button{-webkit-user-select:none;user-select:none}
 const BUILTIN_CFG=/*CFG*/null;
 const CATCOL={super:"#0f9d76",fuera:"#e8663d",transp:"#3b6fe0",ocio:"#9b51e0",compras:"#e6007e",otros:"#6b7c85"};
 const CATS=[["super","Súper",380],["fuera","Comer fuera",150],["transp","Transporte",100],["ocio","Ocio",100],["compras","Compras",120],["otros","Otros",50]];
-const ACCS=[["ubs","UBS","#e60000"],["revolut","Revolut","#5b6cff"],["efectivo","Efectivo (cash)","#d9a400"],["nvidia","Nvidia (en Revolut)","#76b900"],["tarjeta","Tarjeta de crédito","#ff2e7e"]];
+const ACCS=[["ubs","UBS","#e60000"],["revolut","Revolut","#5b6cff"],["efectivo","Efectivo (cash)","#d9a400"],["nvidia","Nvidia (en Revolut)","#76b900"],["ttwo","Take-Two (en Revolut)","#ff8a00"],["tarjeta","Tarjeta de crédito","#ff2e7e"]];
 const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const pad2=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
@@ -300,7 +300,7 @@ function pagado(){let s=0;const D=estado.extraDest||{};for(const m in estado.che
 const since=c=>c?(c.ts||Date.parse(c.fecha+"T00:00:00")||0):0;
 const usado=(k,from)=>gastos.filter(g=>g.cuenta===k&&g.fuente==="manual"&&g.t>from).reduce((a,g)=>a+(g.tipo==="ingreso"?-g.imp:g.imp),0);
 function saldo(){const a=estado.ajuste;const p=pagado();return (a?a.saldo-(p-a.pagado):CFG.deuda0-p)+usado("tarjeta",a?since(a):0)}
-function cuenta(k){const e=estado.cuentas&&estado.cuentas[k],c=CFG.cuentas&&CFG.cuentas[k];if(!e&&!c)return null;return Object.assign({},c||{},e||{})}
+function cuenta(k){const e=estado.cuentas&&estado.cuentas[k],c=CFG.cuentas&&CFG.cuentas[k];if(!e&&!c)return null;if(c&&c.ts&&e&&c.ts>(e.tsAcc||e.ts||0))return Object.assign({},c);return Object.assign({},c||{},e||{})}
 const normEstado=x=>({checks:JSON.parse(JSON.stringify(x.checks||{})),ajuste:x.ajuste?Object.assign({},x.ajuste):null,cuentas:JSON.parse(JSON.stringify(x.cuentas||{})),reglas:Object.assign({},x.reglas||{}),disp:Object.assign({},x.disp||{}),checksT:Object.assign({},x.checksT||{})});
 
 /* ---------- storage ---------- */
@@ -448,24 +448,27 @@ $("hero").addEventListener("click",e=>{if(e.target.id!=="setdisp"||!ready())retu
 
 /* ---------- Cuentas ---------- */
 let PX=null;try{PX=JSON.parse(localStorage.getItem("fin27px")||"null")}catch(e){}
-function nvH(){const c=cuenta("nvidia")||{};const from=c.tsAcc||0;let n=c.acciones||0,u=c.costeUsd||0;
-  for(const g of gastos)if(g.tipo==="inversion"&&g.t>from){n+=g.acc||0;u+=(g.acc||0)*(g.pxu||0)}return{acciones:n,costeUsd:u}}
-function nvLive(){const h=nvH();if(!h.acciones||!PX||!PX.nvda||!PX.usdchf)return null;return h.acciones*PX.nvda.usd*PX.usdchf}
+const STK={nvidia:["nvda","Nvidia"],ttwo:["ttwo","Take-Two"]};
+function stH(k){const c=cuenta(k)||{};const from=c.tsAcc||0;let n=c.acciones||0,u=c.costeUsd||0;
+  for(const g of gastos)if(g.tipo==="inversion"&&(g.tk||"nvidia")===k&&g.t>from){n+=g.acc||0;u+=(g.acc||0)*(g.pxu||0)}return{acciones:n,costeUsd:u}}
+function stP(k){return PX&&STK[k]&&PX[STK[k][0]]&&PX.usdchf?PX[STK[k][0]]:null}
+function stLive(k){const h=stH(k),P=stP(k);if(!h.acciones||!P)return null;return h.acciones*P.usd*PX.usdchf}
+function nvH(){return stH("nvidia")}function nvLive(){return stLive("nvidia")}
 function hace(iso){const m=Math.round((Date.now()-Date.parse(iso))/6e4);if(!(m>=0))return"";if(m<60)return"hace "+m+" min";const h=Math.round(m/60);if(h<48)return"hace "+h+" h";return"hace "+Math.round(h/24)+" días"}
 function paydays(from){const out=[];if(!CFG.ingreso)return out;const f=new Date(from),now=Date.now();let y=f.getFullYear(),mo=f.getMonth();
   for(let i=0;i<60;i++){const d=new Date(y,mo,COBRO);if(d.getDay()===6)d.setDate(d.getDate()-1);else if(d.getDay()===0)d.setDate(d.getDate()-2);if(d.getTime()>now)break;if(d.getTime()>from)out.push(y+"-"+pad2(mo+1));mo++;if(mo>11){mo=0;y++}}return out}
 function cobrosUBS(from){return paydays(from).reduce((a,m)=>a+ing(m),0)}
 function pagosUBS(from){let t=0;const T=estado.checksT||{};for(const m in estado.checks){const ch=estado.checks[m]||{};for(const k in ch){if(k!=="descubierto"&&typeof ch[k]==="number"&&(T[m+"|"+k]||0)>from)t+=ch[k]}}return t}
-function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());if(k==="nvidia"){const L=nvLive();if(L!=null)return L}const c=cuenta(k);if(!c)return null;
+function accVal(k){if(k==="tarjeta")return -Math.max(0,saldo());if(STK[k]){const L=stLive(k);if(L!=null)return L}const c=cuenta(k);if(!c)return null;
   if(k==="ubs"){const f=since(c);return c.saldo-usado("ubs",f)+cobrosUBS(f)-pagosUBS(f)}
-  return c.saldo-(k==="nvidia"?0:usado(k,since(c)))}
+  return c.saldo-(STK[k]?0:usado(k,since(c)))}
 function renderCuentas(){
   let net=0,miss=0;for(const a of ACCS){const v=accVal(a[0]);if(v==null)miss++;else net+=v}
   $("net").className="card hero"+(net<0?" neg":"");
   $("net").innerHTML=`<p class="sub">Patrimonio neto hoy</p><div class="num">${net<0?"−":""}${fmt(Math.abs(net))} CHF</div><p class="sub">Lo que tienes menos lo que debes${miss?`. Falta el saldo de ${miss} cuenta${miss>1?"s":""}.`:"."}</p>`;
   $("accs").innerHTML=ACCS.map(a=>{const v=accVal(a[0]);const c=cuenta(a[0]);
-    const L=a[0]==="nvidia"?nvLive():null;const sub=a[0]==="tarjeta"?"Toca para poner lo que debes hoy":a[0]==="ubs"&&CFG.ingreso&&c?`Actualizado el ${String(c.fecha).split("-").reverse().join(".")} · el ${COBRO} entra el sueldo`:L!=null?`${nvH().costeUsd?(()=>{const h=nvH(),vu=h.acciones*PX.nvda.usd,d=vu-h.costeUsd,pc=d/h.costeUsd*100;return`Desde tu compra: ${d<0?"pierdes":"ganas"} $${fmt(Math.abs(d))} (${fmt(Math.abs(d*PX.usdchf))} CHF) · `})():"Toca para poner lo que pagaste · "}$${fmt2(PX.nvda.usd)}${PX.nvda.chg!=null?`, hoy ${PX.nvda.chg>0?"+":""}${fmt2(PX.nvda.chg)} %`:""} · ${hace(PX.t)}`:a[0]==="nvidia"&&STANDALONE?"Toca y pon cuántas acciones tienes":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
-    return`<button class="acc" data-acc="${a[0]}"><span class="dot" style="background:${a[2]}"></span><span class="what"><b>${a[1]}</b><i>${esc(sub)}</i>${a[0]==="nvidia"&&nvH().acciones?`<i style="display:block">${fmt2(Math.round(nvH().acciones*10000)/10000)} acciones</i>`:""}</span><span style="text-align:right"><span class="v${v<0?" neg":""}" style="display:block">${v==null?"—":(v<0?"−":"")+fmt(Math.abs(v))}</span>${a[0]==="nvidia"&&L!=null&&nvH().costeUsd?(()=>{const h=nvH(),pc=(h.acciones*PX.nvda.usd/h.costeUsd-1)*100;return`<span class="v ${pc<0?"neg":"done"}" style="font-size:18px">${pc<0?"▼ −":"▲ +"}${fmt2(Math.abs(Math.round(pc*100)/100))} %</span>`})():""}</span></button>`}).join("");
+    const K=a[0],SK=!!STK[K],L=SK?stLive(K):null,P=SK?stP(K):null,H=SK?stH(K):null;const sub=a[0]==="tarjeta"?"Toca para poner lo que debes hoy":a[0]==="ubs"&&CFG.ingreso&&c?`Actualizado el ${String(c.fecha).split("-").reverse().join(".")} · el ${COBRO} entra el sueldo`:L!=null?`${H.costeUsd?(()=>{const d=H.acciones*P.usd-H.costeUsd;return`Desde tu compra: ${d<0?"pierdes":"ganas"} $${fmt(Math.abs(d))} (${fmt(Math.abs(d*PX.usdchf))} CHF) · `})():"Toca para poner lo que pagaste · "}$${fmt2(P.usd)}${P.chg!=null?`, hoy ${P.chg>0?"+":""}${fmt2(P.chg)} %`:""} · ${hace(PX.t)}`:SK&&STANDALONE?"Toca y pon cuántas acciones tienes":c&&c.fecha?"Actualizado el "+c.fecha.split("-").reverse().join("."):"Toca para poner el saldo";
+    return`<button class="acc" data-acc="${a[0]}"><span class="dot" style="background:${a[2]}"></span><span class="what"><b>${a[1]}</b><i>${esc(sub)}</i>${SK&&H.acciones?`<i style="display:block">${fmt2(Math.round(H.acciones*10000)/10000)} acciones</i>`:""}</span><span style="text-align:right"><span class="v${v<0?" neg":""}" style="display:block">${v==null?"—":(v<0?"−":"")+fmt(Math.abs(v))}</span>${SK&&L!=null&&H.costeUsd?(()=>{const pc=(H.acciones*P.usd/H.costeUsd-1)*100;return`<span class="v ${pc<0?"neg":"done"}" style="font-size:18px">${pc<0?"▼ −":"▲ +"}${fmt2(Math.abs(Math.round(pc*100)/100))} %</span>`})():""}</span></button>`}).join("");
   const sd=Math.max(0,saldo());
   const base=estado.ajuste?estado.ajuste.saldo+estado.ajuste.pagado:CFG.deuda0;
   $("melt").style.width=Math.min(100,Math.max(0,(1-sd/Math.max(base,1))*100))+"%";
@@ -484,13 +487,13 @@ function renderCuentas(){
 $("accs").onclick=e=>{const b=e.target.closest("[data-acc]");if(!b||!ready())return;const k=b.dataset.acc;
   if(k==="tarjeta"){ask("Tarjeta de crédito","Lo que debes hoy según el extracto o la app de la tarjeta, en CHF (sin signo menos).",String(Math.round(Math.max(0,saldo())*100)/100),v=>{estado.ajuste={saldo:Math.abs(v),pagado:pagado(),fecha:ymd(new Date()),ts:Date.now()};putEstado();render();toast("Deuda de la tarjeta actualizada")});return}
   const a=ACCS.find(x=>x[0]===k),c=cuenta(k);
-  if(k==="nvidia"&&STANDALONE&&c&&c.acciones&&!c.costeUsd){ask("¿Cuánto te costaron en total?","En dólares, lo que pagaste por todas tus acciones (en Revolut: Total cost).","",u=>{
-    estado.cuentas=Object.assign({},estado.cuentas,{nvidia:Object.assign({},cuenta("nvidia"),{costeUsd:Math.round(u*100)/100,tsAcc:Date.now()})});putEstado();render();toast("Guardado")});return}
-  if(k==="nvidia"&&STANDALONE){const H=nvH();ask("Acciones de Nvidia","Cuántas acciones tienes en total (míralo en Revolut). Para compras nuevas usa Apuntar → Ingreso.",H.acciones?String(Math.round(H.acciones*1e6)/1e6):"",v=>{
-    const c2=Object.assign({},c||{saldo:0,fecha:ymd(new Date())},{acciones:v,tsAcc:Date.now()});estado.cuentas=Object.assign({},estado.cuentas,{nvidia:c2});putEstado();render();loadPx();
+  if(STK[k]&&STANDALONE&&c&&c.acciones&&!c.costeUsd){ask("¿Cuánto te costaron en total?","En dólares, lo que pagaste por todas tus acciones de "+STK[k][1]+" (en Revolut: Total cost).","",u=>{
+    estado.cuentas=Object.assign({},estado.cuentas,{[k]:Object.assign({},cuenta(k),{costeUsd:Math.round(u*100)/100,tsAcc:Date.now()})});putEstado();render();toast("Guardado")});return}
+  if(STK[k]&&STANDALONE){const H=stH(k);ask("Acciones de "+STK[k][1],"Cuántas acciones tienes en total (míralo en Revolut). Para compras nuevas usa Apuntar → Ingreso.",H.acciones?String(Math.round(H.acciones*1e6)/1e6):"",v=>{
+    const c2=Object.assign({},c||{saldo:0,fecha:ymd(new Date())},{acciones:v,tsAcc:Date.now()});estado.cuentas=Object.assign({},estado.cuentas,{[k]:c2});putEstado();render();loadPx();
     ask("¿Cuánto te costaron en total?","En dólares, lo que pagaste por todas tus acciones (en Revolut: Total cost). Sirve para ver cuánto ganas o pierdes.",H.costeUsd?String(Math.round(H.costeUsd*100)/100):"",u=>{
-      estado.cuentas=Object.assign({},estado.cuentas,{nvidia:Object.assign({},cuenta("nvidia"),{costeUsd:Math.round(u*100)/100,tsAcc:Date.now()})});putEstado();render();toast("Guardado")})});return}
-  ask(a[1],k==="nvidia"?"Valor actual de la posición en CHF (míralo en Revolut).":"Saldo de hoy en CHF. Si estás en negativo, pon el signo menos.",c?String(c.saldo):"",v=>{
+      estado.cuentas=Object.assign({},estado.cuentas,{[k]:Object.assign({},cuenta(k),{costeUsd:Math.round(u*100)/100,tsAcc:Date.now()})});putEstado();render();toast("Guardado")})});return}
+  ask(a[1],STK[k]?"Valor actual de la posición en CHF (míralo en Revolut).":"Saldo de hoy en CHF. Si estás en negativo, pon el signo menos.",c?String(c.saldo):"",v=>{
     estado.cuentas=Object.assign({},estado.cuentas,{[k]:{saldo:Math.round(v*100)/100,fecha:ymd(new Date()),ts:Date.now()}});putEstado();render();toast("Saldo actualizado")})};
 $("fixb").onclick=()=>{const v=num($("fixv").value);if(isNaN(v)||!ready())return;
   estado.ajuste={saldo:v,pagado:pagado(),fecha:ymd(new Date()),ts:Date.now()};putEstado();$("fixv").value="";render();toast("Saldo de la tarjeta corregido")};
@@ -579,7 +582,7 @@ function guessAcc(name,text){const s=(name+" "+text.slice(0,400)).toLowerCase();
 $("csvf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!ready())return;
   f.text().then(t=>{try{imp=analyze(t);imp.acc=guessAcc(f.name,t);openImp()}catch(err){toast(err.message||"No he podido leer el archivo")}})};
 function openImp(){
-  $("iacc").innerHTML=ACCS.filter(a=>a[0]!=="nvidia").map(a=>`<option value="${a[0]}"${a[0]===imp.acc?" selected":""}>${a[1]}</option>`).join("");
+  $("iacc").innerHTML=ACCS.filter(a=>!STK[a[0]]).map(a=>`<option value="${a[0]}"${a[0]===imp.acc?" selected":""}>${a[1]}</option>`).join("");
   renderImp();$("idlg").classList.add("on")}
 function renderImp(){
   const on=imp.items.filter(i=>i.on);const tot=on.reduce((a,i)=>a+i.imp,0);
