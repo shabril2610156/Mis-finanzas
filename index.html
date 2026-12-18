@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 35</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 36</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 35</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 36</p>
   </section>
 </div>
 
@@ -296,7 +296,7 @@ const VARS=CATS.reduce((a,c)=>a+c[2],0);
 let gastos=[], estado={checks:{},ajuste:null,cuentas:{},reglas:{},disp:{}}, mode="cargando", estadoReady=false;
 let gcol=null, edoc=null, pending=[], writing=Promise.resolve();
 let cur="0", dayOff=0, viewM=clampM(nowCyc()), tab="apuntar";
-function pagado(){let s=0;const D=estado.extraDest||{};for(const m in estado.checks){const c=estado.checks[m]||{};if(typeof c.tarjeta==="number")s+=c.tarjeta;if(typeof c.extra==="number"&&D[m]==="tarjeta")s+=c.extra}for(const g of gastos)if(g.tipo==="pagotarjeta")s+=g.imp;return s}
+function pagado(){let s=0;const D=estado.extraDest||{};for(const m in estado.checks){const c=estado.checks[m]||{};if(typeof c.tarjeta==="number")s+=c.tarjeta;if(typeof c.tarjetaextra==="number")s+=c.tarjetaextra;if(typeof c.extra==="number"&&D[m]==="tarjeta")s+=c.extra}for(const g of gastos)if(g.tipo==="pagotarjeta")s+=g.imp;return s}
 const since=c=>c?(c.ts||Date.parse(c.fecha+"T00:00:00")||0):0;
 const usado=(k,from)=>gastos.filter(g=>g.cuenta===k&&g.fuente==="manual"&&g.t>from).reduce((a,g)=>a+(g.tipo==="ingreso"?-g.imp:g.imp),0);
 function saldo(){const a=estado.ajuste;const p=pagado();return (a?a.saldo-(p-a.pagado):CFG.deuda0-p)+usado("tarjeta",a?since(a):0)}
