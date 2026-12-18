@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 36</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 37</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 36</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 37</p>
   </section>
 </div>
 
@@ -639,7 +639,10 @@ document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{viewM=clampM(ad
 function showTab(){document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===tab));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+tab));window.scrollTo(0,0);render()}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;showTab()});
-function render(){renderRecent();if(tab==="mes")renderMes();if(tab==="cuentas")renderCuentas();if(tab==="tareas")renderTareas()}
+function applyHechos(){const H=CFG&&CFG.hechos;if(!H||!estado||!estado.checks)return;if(typeof mode!=="undefined"&&mode==="db"&&!estadoReady)return;let ch=0;const A=Object.assign({},estado.hechosAp||{});
+  for(const m in H)for(const k in H[m]){const id=m+"|"+k;if(A[id])continue;A[id]=1;const c=Object.assign({},estado.checks[m]||{});if(c[k]==null){c[k]=H[m][k];estado.checks=Object.assign({},estado.checks,{[m]:c});estado.checksT=Object.assign({},estado.checksT||{},{[id]:Date.now()})}ch=1}
+  if(ch){estado.hechosAp=A;putEstado()}}
+function render(){applyHechos();renderRecent();if(tab==="mes")renderMes();if(tab==="cuentas")renderCuentas();if(tab==="tareas")renderTareas()}
 $("today").textContent=new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
 renderAmt();render();
 if(NOCFG)setTimeout(()=>toast("Abre el enlace de configuración para cargar tus cifras"),600);
