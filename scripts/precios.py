@@ -37,6 +37,7 @@ def first(*fns):
     raise SystemExit("sin datos")
 
 p, c = first(lambda: yahoo("NVDA"), lambda: nasdaq("NVDA"))
+time.sleep(10)
 try:
     tp, tc = first(lambda: yahoo("TTWO"), lambda: nasdaq("TTWO"))
 except SystemExit:
@@ -46,5 +47,11 @@ out = {"t": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="sec
        "nvda": {"usd": round(p, 4), "chg": c}, "usdchf": round(fx, 5)}
 if tp:
     out["ttwo"] = {"usd": round(tp, 4), "chg": tc}
+else:
+    try:
+        old = json.load(open("prices.json")).get("ttwo")
+        if old: out["ttwo"] = old
+    except Exception:
+        pass
 json.dump(out, open("prices.json", "w"), indent=1)
 print(out)
