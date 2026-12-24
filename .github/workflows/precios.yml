@@ -1,7 +1,7 @@
 name: Actualizar precios
 on:
   schedule:
-    - cron: "*/30 7-22 * * 1-5"
+    - cron: "17 7-22 * * 1-5"
     - cron: "0 12 * * 0,6"
   workflow_dispatch:
 permissions:
@@ -13,9 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/precios.py
+        continue-on-error: true
       - name: Guardar si ha cambiado
         run: |
           git config user.name "precios-bot"
           git config user.email "precios-bot@users.noreply.github.com"
           git add prices.json
-          git diff --cached --quiet || (git commit -m "Precios $(date -u +%FT%TZ)" && git push)
+          git diff --cached --quiet || (git commit -m "Precios $(date -u +%FT%TZ)" && (git push || (git pull --rebase -X theirs && git push) || true))

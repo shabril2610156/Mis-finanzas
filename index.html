@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 39</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 40</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 39</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 40</p>
   </section>
 </div>
 
@@ -406,7 +406,7 @@ $("recent").onclick=e=>{const id=e.target.closest("[data-del]")?.dataset.del;if(
   gastos=gastos.filter(x=>x.id!==id);delGasto(g);render();toast("Gasto borrado",()=>{gastos.push(g);putGasto(g);render()})};
 
 /* ---------- Mes ---------- */
-function budget(m){const d=estado.disp&&estado.disp[m];if(typeof d==="number")return d;const c=CFG.dia&&CFG.dia[m];if(typeof c==="number")return c;return m<CFG.inicio?null:VARS}
+function budget(m){const d=estado.disp&&estado.disp[m];if(typeof d==="number")return d;const q=CFG.queda&&CFG.queda[m];if(q&&q.ts)return Math.round((q.imp+gastos.filter(g=>g.tipo!=="ingreso"&&g.tipo!=="inversion"&&g.tipo!=="pagotarjeta"&&cycOf(g.fecha)===m&&g.t<q.ts).reduce((a,g)=>a+g.imp,0))*100)/100;const c=CFG.dia&&CFG.dia[m];if(typeof c==="number")return c;return m<CFG.inicio?null:VARS}
 function renderMes(){
   const m=viewM;$("mname").textContent=cycName(m);
   const B=budget(m), custom=B!==VARS, s=spent(m), isNow=m===nowCyc();
