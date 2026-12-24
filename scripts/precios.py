@@ -1,4 +1,4 @@
-"""Descarga el precio de NVDA y TTWO (USD) y el cambio USD/CHF y los guarda en prices.json.
+"""Descarga el precio de NVDA (USD) y el cambio USD/CHF y los guarda en prices.json.
 
 Nunca falla: si un proveedor no responde, conserva el último precio guardado
 (así GitHub no manda un correo por cada fallo puntual).
@@ -58,19 +58,18 @@ try:
 except Exception:
     old = {}
 
-spark = yahoo_spark(["NVDA", "TTWO", "USDCHF=X"])
+spark = yahoo_spark(["NVDA", "USDCHF=X"])
 nv = spark.get("NVDA") or first(lambda: nasdaq("NVDA"), lambda: yahoo("NVDA"))
-tt = spark.get("TTWO") or first(lambda: nasdaq("TTWO"), lambda: yahoo("TTWO"))
 fx = spark.get("USDCHF=X") or first(frankfurter, lambda: yahoo("USDCHF=X"))
 
-if not (nv or tt or fx):
+if not (nv or fx):
     print("::warning::Sin precios nuevos; se conservan los anteriores")
     sys.exit(0)
 
 out = dict(old)
-if nv or tt: out["t"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+if nv: out["t"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 if nv: out["nvda"] = {"usd": round(nv[0], 4), "chg": nv[1]}
-if tt: out["ttwo"] = {"usd": round(tt[0], 4), "chg": tt[1]}
+out.pop("ttwo", None)
 if fx: out["usdchf"] = round(fx[0], 5)
 json.dump(out, open("prices.json", "w"), indent=1)
 print(out)
