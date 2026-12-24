@@ -174,7 +174,7 @@ button{-webkit-user-select:none;user-select:none}
   <section class="view" id="v-cuentas">
     <h1>Mis cuentas</h1>
     <p class="sub">Toca una cuenta para poner su saldo de hoy</p>
-    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 38</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
+    <div class="fix" id="updrow" style="align-items:center;margin-top:8px"><span class="sub" style="flex:1">Versión 39</span><button class="btn ghost" id="updbtn" style="min-height:36px;font-size:14px">Actualizar app</button></div>
     <div class="card hero" id="net" style="margin-top:14px"></div>
     <div class="card" id="accs" style="margin-top:10px"></div>
     <h2>Importar extracto</h2>
@@ -199,7 +199,7 @@ button{-webkit-user-select:none;user-select:none}
     <p class="prog" id="tprog"></p>
     <div id="tasks"></div>
     <p class="foot">Truco: el día 19, cuando cobras, abre esta pestaña y hazlo todo de una vez.</p>
-    <p class="foot" style="text-align:center;opacity:.7">Versión 38</p>
+    <p class="foot" style="text-align:center;opacity:.7">Versión 39</p>
   </section>
 </div>
 
@@ -643,7 +643,10 @@ function showTab(){document.querySelectorAll("[data-tab]").forEach(x=>x.classLis
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+tab));window.scrollTo(0,0);render()}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;showTab()});
 function applyHechos(){const H=CFG&&CFG.hechos;if(!H||!estado||!estado.checks)return;if(typeof mode!=="undefined"&&mode==="db"&&!estadoReady)return;let ch=0;const A=Object.assign({},estado.hechosAp||{});
-  for(const m in H)for(const k in H[m]){const id=m+"|"+k;if(A[id])continue;A[id]=1;const c=Object.assign({},estado.checks[m]||{});if(c[k]==null){c[k]=H[m][k];estado.checks=Object.assign({},estado.checks,{[m]:c});estado.checksT=Object.assign({},estado.checksT||{},{[id]:Date.now()})}ch=1}
+  for(const m in H)for(const k in H[m]){const v=H[m][k],id=m+"|"+k+"|"+v;if(A[id]||(v!=null&&A[m+"|"+k]&&(estado.checks[m]||{})[k]===v))continue;A[id]=1;const c=Object.assign({},estado.checks[m]||{}),T=Object.assign({},estado.checksT||{});
+    if(v==null){if(c[k]!=null){delete c[k];delete T[m+"|"+k]}}else if(c[k]!==v){c[k]=v;T[m+"|"+k]=1}estado.checks=Object.assign({},estado.checks,{[m]:c});estado.checksT=T;ch=1}
+  for(const x of (CFG.gastosAdd||[])){const id="cfg-"+x.id;if(A[id]||gastos.some(g=>g.id===id))continue;A[id]=1;const g={id,imp:x.imp,cat:x.cat,tipo:x.tipo||"gasto",nota:x.nota||"",fecha:x.fecha,mes:x.fecha.slice(0,7),t:Date.parse(x.fecha+"T12:00:00"),fuente:"manual",cuenta:x.cuenta};gastos.push(g);putGasto(g);ch=1}
+  const J=CFG&&CFG.ajusteT;if(J&&J.ts&&!(estado.ajuste&&estado.ajuste.ts>=J.ts)){estado.ajuste={saldo:J.saldo,pagado:pagado(),fecha:J.fecha,ts:J.ts};ch=1}
   if(ch){estado.hechosAp=A;putEstado()}}
 function render(){applyHechos();renderRecent();if(tab==="mes")renderMes();if(tab==="cuentas")renderCuentas();if(tab==="tareas")renderTareas()}
 $("today").textContent=new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
